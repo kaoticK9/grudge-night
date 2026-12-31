@@ -1,0 +1,4 @@
+.godot/
+*.pem
+!core/update_public.pem
+.import-tmp/

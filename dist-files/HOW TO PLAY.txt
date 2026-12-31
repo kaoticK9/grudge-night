@@ -1,0 +1,48 @@
+GRUDGE NIGHT
+
+START
+1. Unzip the whole folder. Keep all the files together.
+2. Open Steam and sign in.
+3. Run GrudgeNight.exe. Windows may warn about an unknown app because the
+   game isn't code-signed. Choose More info, then Run anyway, only if this zip
+   came from someone you trust.
+
+PLAY TOGETHER
+- One person: Host a party, then Copy the invite code and send it to friends.
+- Everyone else: Paste the code, then Join.
+- Steam shows you as playing "Spacewar". That's normal.
+- Steam invites do nothing here. The code is the only way in.
+
+HITLIST
+- You're hunting the person on the card, bottom left. Someone is hunting you.
+- Lots of the crowd wear the same costume. Watch how people move.
+- The dial, bottom right, warms up as you get closer to your target.
+- Stay near them without running to fill the style bar. A patient bonk is worth
+  up to 300, a rushed one 100.
+- Bonking anyone else costs 50 and shows everyone where you are.
+- Heartbeat and red edges mean your hunter is close. Right-click them to stun
+  them for 100 points and a new disguise. Guess wrong and you're the one exposed.
+
+GADGETS (walk over a present, press E to use it)
+Boombox: everyone in the crowd nearby dances. Press 2 or stick out.
+Smoke bomb: nobody can be hit inside it.
+Decoys: three people nearby are dressed as you.
+Quick change: a new disguise.
+Banana peel: the next person to step on it slips.
+
+SURPRISES (twice a round)
+Flash mob, stampede, lights out, and a golden guest worth 200.
+Bonk the last person who bonked you for a 50 point grudge bonus.
+
+MODIFIERS (vote between rounds with 1, 2 or 3)
+Statues: when the whistle blows, freeze with the crowd.
+Actual Props: press Q to become a barrel, a plant or a crate. Once per life.
+Identity Theft: bonk someone and you're wearing their clothes.
+Big Heads: huge heads, longer reach.
+Two Left Feet: nobody can walk straight.
+One Bonk: one swing. Miss, and you need a present to get another.
+The last round adds a second modifier. The host can change this in the lobby.
+
+CONTROLS
+WASD walk | Shift run | Mouse look | Left click bonk | Right click stun
+E use gadget | Q hide as an object (Actual Props) | 1 wave | 2 dance | Esc menu
