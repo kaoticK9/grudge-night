@@ -175,7 +175,9 @@ func style(v: float) -> void:
 	_style_bar.value = v
 	_style_lbl.text = "Bonk now: %s" % ("Masterpiece" if v >= 95 else ("Smooth" if v >= 60 else ("Decent" if v >= 25 else "Sloppy")))
 
-const GADGETS := [["Boombox", "Everyone nearby has to dance"], ["Smoke bomb", "Nobody can be hit inside it"], ["Decoys", "Three people dressed as you"], ["Quick change", "A new disguise, right now"], ["Banana peel", "For whoever's behind you"]]
+var lite := false # King Thief borrows this HUD without the hunting parts
+var columns := [["Hits", "kills"], ["Stuns", "stuns"], ["Oops", "oops"]]
+var GADGETS := [["Boombox", "Everyone nearby has to dance"], ["Smoke bomb", "Nobody can be hit inside it"], ["Decoys", "Three people dressed as you"], ["Quick change", "A new disguise, right now"], ["Banana peel", "For whoever's behind you"]]
 func gadget(g: int) -> void:
 	_slot.visible = g >= 0
 	if g >= 0: _slot_name.text = GADGETS[g][0]; _slot_help.text = GADGETS[g][1]
@@ -234,24 +236,24 @@ func table(d: Array, title: String, sub: String, final: bool, buttons: Array = [
 	var v := Kit.col(14); p.add_child(v)
 	v.add_child(Kit.label(title, 44, Kit.YELLOW, true)); v.add_child(Kit.label(sub, 20, Kit.DIM, false, true))
 	var g := GridContainer.new(); g.columns = 6; g.add_theme_constant_override("h_separation", 26); g.add_theme_constant_override("v_separation", 12); v.add_child(g)
-	for h in ["", "Player", "Hits", "Stuns", "Oops", "Score"]: g.add_child(Kit.label(h, 17, Kit.DIM, false, true))
+	for h in ["", "Player"] + columns.map(func(c): return c[0]) + ["Score"]: g.add_child(Kit.label(h, 17, Kit.DIM, false, true))
 	for i in d.size():
 		var r: Dictionary = d[i]
 		g.add_child(Kit.label(str(i + 1), 28, Kit.SEATS[r.seat], true))
 		var n := Kit.label(r.name, 24, Kit.CREAM, false, true); n.custom_minimum_size.x = 260; n.clip_text = true
 		var nv := Kit.col(-3); nv.add_child(n); g.add_child(nv)
 		if final: nv.add_child(Kit.label(r.award, 17, Kit.YELLOW, false, true))
-		for k in ["kills", "stuns", "oops"]: g.add_child(Kit.label(str(r[k]), 24))
+		for k in columns.map(func(c): return c[1]): g.add_child(Kit.label(str(r[k]), 24))
 		g.add_child(Kit.label(str(r.score), 28, Kit.CREAM, true))
 	var b := Kit.row(); v.add_child(b)
 	for x in buttons: b.add_child(x)
 
 func clear_table() -> void:
 	if _over: _over.queue_free(); _over = null
-	radar.visible = true
+	radar.visible = not lite
 
 func set_playing(on: bool) -> void:
-	radar.visible = on; top.visible = on; _scores.visible = on; _feed.visible = on
+	radar.visible = on and not lite; top.visible = on; _scores.visible = on; _feed.visible = on
 	if not on: _card.visible = false; _slot.visible = false
 
 func toggle_menu(resume: Callable, quit: Callable) -> void:

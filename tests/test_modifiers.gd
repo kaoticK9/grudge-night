@@ -9,7 +9,7 @@ func mk(force: Array, mode := "vote", humans := 4):
 	log = []; var s = Sim.new(); var r := []
 	for i in 4: r.append({"seat": i, "name": "P%d" % i, "bot": i >= humans})
 	s.out.connect(func(q, t, d, _r): log.append([q, t, d]))
-	s.start(r, {"length": 60, "seed": 11, "force": force, "mods": mode}); return s
+	s.start(r, {"length": 60, "seed": 11, "force": force, "mods": mode, "map": "plaza"}); return s
 func go(s, secs): for i in int(secs * 30): s.tick(1.0 / 30)
 func to_play(s): while s.phase != "play": s.tick(1.0 / 30)
 func said(t): return log.filter(func(x): return x[1] == t).size()
@@ -49,6 +49,8 @@ func _init():
 	check("big heads: %.1f m tall becomes %.1f m" % [small, big], big > small * 1.3)
 	check("two left feet: the sway is real", range(60).map(func(i): return absf(Sim.sway(i * 0.1))).max() > 0.5)
 
+	const Plaza = preload("res://games/hitlist/plaza.gd")
+	Plaza.use("museum"); check("no bonking through walls", Plaza.blocked(Vector2(-9.4, -10), Vector2(-7.6, -10)) and not Plaza.blocked(Vector2(-7, -10), Vector2(-5, -10))); Plaza.use("plaza")
 	s = mk([], "vote"); while s.phase != "over": s.tick(1.0 / 30)
 	check("vote: three choices", s.choices.size() == 3); var pick = s.choices[2]
 	for i in 3: s.input(i, "vote", 2)

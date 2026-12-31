@@ -23,6 +23,10 @@ HITLIST
 - Heartbeat and red edges mean your hunter is close. Right-click them to stun
   them for 100 points and a new disguise. Guess wrong and you're the one exposed.
 
+MAPS
+The market and the museum. The host picks one, or a new one each round.
+In the museum, some people are marble. You can't hit through walls.
+
 GADGETS (walk over a present, press E to use it)
 Boombox: everyone in the crowd nearby dances. Press 2 or stick out.
 Smoke bomb: nobody can be hit inside it.
@@ -46,3 +50,13 @@ The last round adds a second modifier. The host can change this in the lobby.
 CONTROLS
 WASD walk | Shift run | Mouse look | Left click bonk | Right click stun
 E use gadget | Q hide as an object (Actual Props) | 1 wave | 2 dance | Esc menu
+
+KING THIEF (the host clicks it in the lobby)
+- Only the person wearing the crown scores: 10 points a second.
+- Swing your hammer to knock the crown off them (25 points), then grab it.
+- The king can't swing. Run, jump and hide on high ground.
+- Knock someone off the edge for 15 points. Falling costs you time.
+- The arena turns on everyone every few seconds: ice, moon gravity, a sweeping
+  bar, crumbling floor, cannons and wind.
+- Presents hold a boxing glove, a bomb, or a swap that steals the king's spot.
+WASD run | Space jump | Mouse look | Left click swing | E or right click use item

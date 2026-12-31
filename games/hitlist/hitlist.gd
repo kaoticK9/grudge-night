@@ -14,6 +14,7 @@ const SEE_REACH := 2.4
 var sim: RefCounted
 var hud: CanvasLayer
 var world: Node3D
+var _built := []
 var cam := Camera3D.new()
 var rigs: Array = []
 var play := Playback.new(0.12)
@@ -83,6 +84,7 @@ func _on_seat_left(seat: int) -> void:
 func _set_world(dusk: bool) -> void:
 	if world: world.queue_free()
 	world = Node3D.new(); add_child(world); Plaza.build(world, dusk)
+	_built = [Plaza.current, dusk]
 
 # ---------------------------------------------------------------- messages
 func _on_msg(from: int, type: String, d: Variant) -> void:
@@ -166,7 +168,7 @@ func _round(d: Dictionary) -> void:
 	hud.clear_table(); hud.set_playing(true); _clear_marks(); play.clear(); seen = 0
 	gadget = -1; hud.gadget(-1); _things.clear(); _smokes.clear(); _gold = -1; _lights(false, true)
 	for c in props.get_children(): c.queue_free()
-	if d.dusk: _set_world(true)
+	if _built != [d.map, d.dusk]: Plaza.use(d.map); _set_world(d.dusk)
 	for r in rigs: r.queue_free()
 	rigs.clear()
 	for e in d.outfits.size():
@@ -492,7 +494,7 @@ func _aim() -> void:
 		for e in rigs.size():
 			if e == me or rigs[e].state >= Rig.DEAD and rigs[e].state != Rig.LOOK or not rigs[e].visible: continue
 			var d := Vector2(rigs[e].position.x, rigs[e].position.z) - pos
-			if d.length() > (SEE_REACH + 0.6 if "heads" in mods else SEE_REACH) or _in_smoke(pos + d) or Sim.in_tunnel(pos + d): continue
+			if d.length() > (SEE_REACH + 0.6 if "heads" in mods else SEE_REACH) or _in_smoke(pos + d) or Sim.in_tunnel(pos + d) or Plaza.blocked(pos, pos + d): continue
 			var ang := absf(fwd.angle_to(d))
 			if ang > 1.15: continue
 			var s := ang * 1.4 + d.length() * 0.5

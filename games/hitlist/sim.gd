@@ -16,9 +16,9 @@ const WALK := 2.0
 const RUN := 5.0
 const REACH := 3.1        # a bit more than the player sees, to forgive lag
 const ROUNDS := [
-	{"title": "Market Day", "rule": "A crowd in every kind of costume. Learn the ropes.", "mult": 1, "outfits": 12},
+	{"title": "Opening Time", "rule": "A crowd in every kind of costume. Learn the ropes.", "mult": 1, "outfits": 12},
 	{"title": "Dress Code", "rule": "Only four costumes in the whole crowd. Watch how people move.", "mult": 1, "outfits": 4},
-	{"title": "Last Orders", "rule": "The sun is going down and every point counts double.", "mult": 2, "outfits": 8},
+	{"title": "Last Orders", "rule": "Closing time. Every point counts double.", "mult": 2, "outfits": 8},
 ]
 
 ## Gadgets: found in crates, one at a time, used with E.
@@ -40,6 +40,8 @@ var _come_t := 4.0
 var _next_id := 0
 var mods: Array = []        # this round's modifiers
 var mods_mode := "vote"     # vote, random or off
+var maps := "mix"           # mix, plaza or museum
+var _first_map := 0
 var forced: Array = []      # tests can fix the modifiers
 var choices: Array = []
 var votes := {}             # seat -> 0..2
@@ -72,6 +74,8 @@ func start(roster: Array, opts: Dictionary) -> void:
 	length = float(opts.get("length", 150))
 	mods_mode = str(opts.get("mods", "vote"))
 	forced = opts.get("force", [])
+	maps = str(opts.get("map", "mix"))
+	_first_map = rng.randi() % 2
 	for r in roster:
 		players.append({"seat": r.seat, "name": r.name, "bot": r.bot, "ent": -1, "score": 0, "kills": 0, "stuns": 0, "oops": 0, "best": 0,
 			"target": -1, "alive": true, "respawn": 0.0, "cool": 0.0, "exposed": 0.0, "style": 0.0, "run": false,
@@ -92,6 +96,7 @@ func _next_round() -> void:
 		return
 	var R: Dictionary = ROUNDS[round_i]
 	_pick_mods()
+	Plaza.use(_map())
 	wardrobe = range(Outfits.LIST.size())
 	_shuffle(wardrobe)
 	wardrobe = wardrobe.slice(0, R.outfits)
@@ -134,7 +139,7 @@ func _next_round() -> void:
 	_come_t = 4.0
 	phase = "mingle"
 	left = 9.0 if mods.is_empty() else 12.0
-	out.emit(-1, "round", {"i": round_i, "of": ROUNDS.size(), "title": R.title, "rule": R.rule, "mult": R.mult, "mods": mods, "dusk": round_i == ROUNDS.size() - 1,
+	out.emit(-1, "round", {"i": round_i, "of": ROUNDS.size(), "title": R.title, "rule": R.rule, "mult": R.mult, "mods": mods, "map": Plaza.current, "dusk": round_i == ROUNDS.size() - 1,
 		"outfits": PackedByteArray(outfit), "skins": PackedByteArray(skin), "secs": left}, true)
 	for p in players: _tell_spawn(p)
 	# everyone hunts the next person round a shuffled ring
@@ -142,6 +147,9 @@ func _next_round() -> void:
 	for k in ring.size():
 		if ring.size() > 1: _contract(ring[k], ring[(k + 1) % ring.size()].seat)
 	_send_snap()
+
+func _map() -> String:
+	return ["plaza", "museum"][(round_i + _first_map) % 2] if maps == "mix" else maps
 
 func has(m: String) -> bool: return m in mods
 
@@ -185,7 +193,7 @@ func _table() -> Array:
 			if r.award == "" and P(r.seat)[w[0]] >= w[1] and (top.is_empty() or P(r.seat)[w[0]] > P(top.seat)[w[0]]): top = r
 		if not top.is_empty(): top.award = w[2]
 	for r in t:
-		if r.award == "": r.award = "Just enjoyed the market"
+		if r.award == "": r.award = "Just enjoyed the day out"
 	return t
 
 func _tell_spawn(p: Dictionary) -> void:
@@ -248,7 +256,7 @@ func seat_to_bot(seat: int) -> void:
 # ---------------------------------------------------------------- the big decisions
 func _can_act(p: Dictionary, e: int) -> bool:
 	return phase == "play" and p.alive and p.cool <= 0.0 and st[p.ent] != STUNNED and e >= 0 and e < pos.size() and e != p.ent \
-		and st[e] != DEAD and st[e] != HIDDEN and pos[e].distance_to(pos[p.ent]) <= (REACH + 0.6 if has("heads") else REACH) and not p.prop and not in_tunnel(pos[e]) and not in_smoke(pos[e]) and not in_smoke(pos[p.ent])
+		and st[e] != DEAD and st[e] != HIDDEN and pos[e].distance_to(pos[p.ent]) <= (REACH + 0.6 if has("heads") else REACH) and not p.prop and not in_tunnel(pos[e]) and not Plaza.blocked(pos[e], pos[p.ent]) and not in_smoke(pos[e]) and not in_smoke(pos[p.ent])
 
 func _score(p: Dictionary, n: int) -> int:
 	var before: int = p.score

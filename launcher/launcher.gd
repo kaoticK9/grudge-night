@@ -11,7 +11,7 @@ var _start: Button
 var _bots: Button
 var _note := ""
 var _update: HBoxContainer
-var _picked := "hitlist"
+var _shown := ""
 var _busy := false
 var _hide_code := false
 var _shots := 0
@@ -150,7 +150,9 @@ func _lobby() -> void:
 	var h := Kit.row(56); _new_page().add_child(h)
 	var l := Kit.col(18); h.add_child(Kit.grow(l)); l.size_flags_stretch_ratio = 1.5
 	l.add_child(Kit.label("Tonight's card", 44, Kit.CREAM, true))
-	var g: Dictionary = Registry.find(_picked)
+	var g: Dictionary = Registry.find(Net.pick)
+	if g.is_empty(): g = Registry.GAMES[0]
+	_shown = Net.pick
 	var hero := Kit.panel(Kit.box(Kit.RED, 14, 0)); hero.clip_contents = true; hero.size_flags_vertical = Control.SIZE_EXPAND_FILL; l.add_child(hero)
 	if ResourceLoader.exists(g.art):
 		var art := TextureRect.new(); art.texture = load(g.art); art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED; hero.add_child(art)
@@ -159,10 +161,15 @@ func _lobby() -> void:
 	fv.add_child(Kit.label(g.name, 52, Kit.YELLOW, true)); fv.add_child(Kit.label(g.line, 21))
 	var shelf := Kit.row(14); l.add_child(shelf)
 	for o in Registry.GAMES:
-		if o.id == _picked: continue
-		var c := Kit.panel(Kit.box(Kit.INK2, 10, 16)); shelf.add_child(Kit.grow(c))
+		if o.id == Net.pick: continue
+		var built: bool = o.script != ""
+		var c := Kit.panel(Kit.box(Color("3d3158") if built else Kit.INK2, 10, 16, Kit.YELLOW, 2 if built else 0)); shelf.add_child(Kit.grow(c))
+		if built and Net.is_host:
+			c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			c.gui_input.connect(func(ev): if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT: Sfx.play("click"); Net.choose(o.id))
 		var cv := Kit.col(4); c.add_child(cv)
-		cv.add_child(Kit.label(o.name, 22, Kit.DIM, true)); cv.add_child(Kit.wrap(Kit.label(o.line if o.script != "" else "Not built yet", 17, Color("9c8ea2"))))
+		cv.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		cv.add_child(Kit.label(o.name, 22, Kit.CREAM if built else Kit.DIM, true)); cv.add_child(Kit.wrap(Kit.label(("Click to play this instead" if Net.is_host else "Also on the card") if built else "Not built yet", 17, Kit.YELLOW if built else Color("9c8ea2"))))
 	# party
 	var r := Kit.panel(Kit.box(Kit.INK2, 14, 28)); r.custom_minimum_size.x = 500; h.add_child(r)
 	var v := Kit.col(12); r.add_child(v)
@@ -195,14 +202,20 @@ func _lobby() -> void:
 		var words := {"vote": "Modifiers: everyone votes", "random": "Modifiers: surprise us", "off": "Modifiers: off"}
 		var mod_b := Kit.button(words[App.mods], func(): pass)
 		mod_b.pressed.connect(func(): App.mods = {"vote": "random", "random": "off", "off": "vote"}[App.mods]; App.save(); mod_b.text = words[App.mods])
-		v.add_child(mod_b)
-		_start = Kit.button("Start Hitlist", func(): Net.start_game(_picked, {"length": App.minutes * 60.0, "mods": App.mods}), true, 30); v.add_child(_start)
+		if Net.pick == "hitlist":
+			v.add_child(mod_b)
+			var maps := {"mix": "Map: a new one each round", "plaza": "Map: the market", "museum": "Map: the museum"}
+			var map_b := Kit.button(maps[App.map], func(): pass)
+			map_b.pressed.connect(func(): App.map = {"mix": "plaza", "plaza": "museum", "museum": "mix"}[App.map]; App.save(); map_b.text = maps[App.map])
+			v.add_child(map_b)
+		_start = Kit.button("Start", func(): Net.start_game(Net.pick, {"length": App.minutes * 60.0, "mods": App.mods, "map": App.map}), true, 30); v.add_child(_start)
 	else: v.add_child(Kit.label("Waiting for the host to start", 20, Kit.YELLOW, false, true))
 	v.add_child(Kit.button("Leave party" if Net.mode != Net.Mode.SOLO else "Back to menu", func(): Net.leave("")))
 	_refresh()
 
 func _refresh() -> void:
 	if _seats == null or not is_instance_valid(_seats): return
+	if _shown != Net.pick: _lobby(); return
 	if _code_lbl: _code_lbl.text = "••••-••••-••••" if _hide_code else Net.party_code()
 	for c in _seats.get_children(): c.queue_free()
 	for s in 4:
@@ -220,7 +233,7 @@ func _refresh() -> void:
 			r.add_child(Kit.button("Remove" if i.bot else "Kick", _remove.bind(s, i.bot), false, 16))
 	if _start:
 		_start.disabled = Net.roster.size() < 2
-		_start.text = "Start Hitlist" if Net.roster.size() >= 2 else "Need 2 or more"
+		_start.text = "Start %s" % Registry.find(Net.pick).name if Net.roster.size() >= 2 else "Need 2 or more"
 		_bots.disabled = Net.roster.size() >= 4
 
 # ---------------------------------------------------------------- developer switches
@@ -244,4 +257,4 @@ func _dev() -> void:
 	if a.has("start"):
 		while Net.roster.size() < int(a.start): await get_tree().create_timer(0.2).timeout
 		await get_tree().create_timer(0.5).timeout
-		Net.start_game("hitlist", {"length": float(a.get("length", "30")), "mods": a.get("mods", "vote"), "force": Array(a.force.split(",")) if a.has("force") else []})
+		Net.start_game(a.get("game", "hitlist"), {"map": a.get("map", "mix"), "length": float(a.get("length", "30")), "mods": a.get("mods", "vote"), "force": Array(a.force.split(",")) if a.has("force") else []})

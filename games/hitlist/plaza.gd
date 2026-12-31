@@ -1,7 +1,9 @@
 extends RefCounted
-## The plaza: one list of obstacles drives collisions, crowd pathfinding and the visuals.
+## Hitlist's maps: one list of obstacles drives collisions, crowd pathfinding and the visuals.
+## use("plaza") or use("museum") switches map; everything else works on whichever is in use.
 ## 2D positions are (x, z) in metres.
 const Bag = preload("res://core/mesh_bag.gd")
+const Museum = preload("res://games/hitlist/museum.gd")
 const EDGE := 23.0
 const DOOR_HALF := 1.5
 const DOOR_DEPTH := 4.0
@@ -19,9 +21,26 @@ static var circles: Array = [] # [pos, radius, height]
 static var boxes: Array = []   # [pos, half size, height]
 static var grid: AStarGrid2D
 static var spots: Array = []   # [pos, face toward, kind]
+static var current := ""
+static var _made := {}
+
+static func use(map: String) -> void:
+	if current == map: return
+	current = map
+	if not _made.has(map):
+		circles = []; boxes = []; spots = []; grid = null
+		if map == "museum":
+			Museum.obstacles(circles, boxes)
+			_make_grid()
+			for s in Museum.spots(): _spot(s[0], s[1], s[2])
+		else: _plaza()
+		_made[map] = [circles, boxes, grid, spots]
+	circles = _made[map][0]; boxes = _made[map][1]; grid = _made[map][2]; spots = _made[map][3]
 
 static func setup() -> void:
-	if grid != null: return
+	if current == "": use("plaza")
+
+static func _plaza() -> void:
 	circles.append([Vector2.ZERO, 3.1, 1.0])
 	boxes.append([Vector2(0, -19.6), Vector2(5.2, 2.2), 1.0])
 	for s in STALLS: boxes.append([s[0], Vector2(0.9, 1.7), 2.9])
@@ -29,13 +48,7 @@ static func setup() -> void:
 	for t in TREES: boxes.append([t, Vector2(0.95, 0.95), 1.0])
 	for b in BENCHES: boxes.append([b[0], Vector2(1.1, 0.35) if b[1] else Vector2(0.35, 1.1), 0.6])
 	circles.append([Vector2(2, 14), 1.35, 3.4]) # news kiosk
-	grid = AStarGrid2D.new()
-	grid.region = Rect2i(-27, -27, 55, 55)
-	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
-	grid.update()
-	for x in range(-27, 28):
-		for z in range(-27, 28):
-			if not is_open(Vector2(x, z), 0.5): grid.set_point_solid(Vector2i(x, z))
+	_make_grid()
 	for i in 12:
 		var a := i * TAU / 12
 		_spot(Vector2(cos(a), sin(a)) * 4.3, Vector2.ZERO, "look")
@@ -52,6 +65,15 @@ static func setup() -> void:
 	for b in BENCHES: _spot(b[0] + (Vector2(0, 1) if b[1] else Vector2(1, 0)), b[0] * 0.5, "look")
 	for x in [-20.5, -14, -4, 4, 8, 20.5]:
 		for z in [-8, 2.2, 8.4, 20.5]: _spot(Vector2(x, z), Vector2(x, z) * 0.4, "stand")
+
+static func _make_grid() -> void:
+	grid = AStarGrid2D.new()
+	grid.region = Rect2i(-27, -27, 55, 55)
+	grid.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ONLY_IF_NO_OBSTACLES
+	grid.update()
+	for x in range(-27, 28):
+		for z in range(-27, 28):
+			if not is_open(Vector2(x, z), 0.5): grid.set_point_solid(Vector2i(x, z))
 
 static func _spot(p: Vector2, f: Vector2, k: String) -> void:
 	if is_open(p, 0.42): spots.append([p, f, k])
@@ -88,6 +110,16 @@ static func _bounds(p: Vector2, r: float) -> Vector2:
 			off = clampf(off, -DOOR_HALF + r, DOOR_HALF - r)
 			return d[0] + side * off + inward * maxf(depth, -0.6)
 	return p.clamp(Vector2(-e, -e), Vector2(e, e))
+
+## True if something tall (a wall, a stall, the kiosk) stands between two people.
+static func blocked(a: Vector2, b: Vector2) -> bool:
+	for i in range(1, 9):
+		var q := a.lerp(b, i / 9.0)
+		for c in circles:
+			if c[2] > 2.0 and q.distance_squared_to(c[0]) < c[1] * c[1]: return true
+		for x in boxes:
+			if x[2] > 2.0 and absf(q.x - x[0].x) < x[1].x and absf(q.y - x[0].y) < x[1].y: return true
+	return false
 
 static func clear_line(a: Vector2, b: Vector2) -> bool:
 	var n := int(a.distance_to(b) / 0.4) + 1
@@ -140,6 +172,7 @@ static func camera_clear(from: Vector3, to: Vector3) -> Vector3:
 # ------------------------------------------------------------------ looks
 static func build(parent: Node3D, dusk: bool) -> void:
 	setup()
+	if current == "museum": Museum.build(parent, dusk); return
 	var rng := RandomNumberGenerator.new(); rng.seed = 7
 	var b := Bag.new(); var glow := Bag.new()
 	var stone := Color("dcb98e"); var stone2 := Color("cfa677"); var cream := Color("fbeccb"); var wood := Color("8a5836")

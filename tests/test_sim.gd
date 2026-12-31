@@ -7,7 +7,7 @@ func _init():
 		var s = Sim.new(); var ev := {}; var roster := []
 		for i in n: roster.append({"seat": i, "name": "B%d" % i, "bot": true})
 		s.out.connect(func(_q, t, _d, _r): ev[t] = ev.get(t, 0) + 1)
-		s.start(roster, {"length": 150, "seed": n})
+		s.start(roster, {"length": 150, "seed": n, "map": OS.get_cmdline_user_args()[0] if OS.get_cmdline_user_args().size() > 0 else "mix"})
 		var back := {"n": 0, "alone": 0, "no_twin": 0, "near": 0.0}; var groups := [0]
 		s.out.connect(func(seat, t, d, _r):
 			if t != "you" or s.phase != "play": return

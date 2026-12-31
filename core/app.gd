@@ -8,6 +8,7 @@ var volume := 0.8
 var fullscreen := false
 var minutes := 2.5
 var mods := "vote"
+var map := "mix"
 var game: Node = null
 var args := {}
 
@@ -24,6 +25,7 @@ func _ready() -> void:
 		fullscreen = c.get_value("me", "fullscreen", false)
 		minutes = c.get_value("me", "minutes", 2.5)
 		mods = c.get_value("me", "mods", "vote")
+		map = c.get_value("me", "map", "mix")
 	if args.has("name"): player_name = args.name
 	apply()
 	if args.has("shots"): _shoot()
@@ -42,7 +44,7 @@ func apply() -> void:
 func save() -> void:
 	apply()
 	var c := ConfigFile.new()
-	for k in [["name", player_name], ["look", look_speed], ["volume", volume], ["fullscreen", fullscreen], ["minutes", minutes], ["mods", mods]]: c.set_value("me", k[0], k[1])
+	for k in [["name", player_name], ["look", look_speed], ["volume", volume], ["fullscreen", fullscreen], ["minutes", minutes], ["mods", mods], ["map", map]]: c.set_value("me", k[0], k[1])
 	c.save(FILE)
 
 func _launch(id: String, options: Dictionary) -> void:

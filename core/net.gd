@@ -26,6 +26,7 @@ var my_seat := -1
 var my_name := "Player"
 var roster: Array = [] # {seat, name, bot}
 var in_game := false
+var pick := "hitlist"  # the game the host has chosen
 var steam: Object = null
 var steam_error := ""
 
@@ -145,6 +146,11 @@ func remove_bot(seat: int) -> void:
 	roster = roster.filter(func(r): return r.seat != seat or not r.bot)
 	_share_roster()
 
+func choose(id: String) -> void:
+	if not is_host: return
+	pick = id
+	_share_roster()
+
 func start_game(game_id: String, options: Dictionary) -> void:
 	if not is_host: return
 	_everyone(["launch", [game_id, options, roster]])
@@ -189,7 +195,7 @@ func _free_seat() -> int:
 
 func _share_roster() -> void:
 	roster.sort_custom(func(a, b): return a.seat < b.seat)
-	_everyone(["roster", roster])
+	_everyone(["roster", roster, pick])
 	_update_lock()
 	roster_changed.emit()
 
@@ -298,6 +304,7 @@ func _from_host(msg: Array) -> void:
 		"bye": leave(str(msg[1]))
 		"roster":
 			roster = msg[1]
+			if msg.size() > 2: pick = str(msg[2])
 			roster_changed.emit()
 		"launch":
 			roster = msg[1][2]

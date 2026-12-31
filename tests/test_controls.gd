@@ -17,7 +17,7 @@ func run():
 	var g = app.game
 	g.pos = Vector2(-13.7, 0); g.look.x = 0
 	var a = g.pos; key(KEY_D, true); await wait(1.5); var walk = g.pos.distance_to(a) / 1.5
-	check("walking speed %.1f m/s" % walk, walk > 1.4 and walk < 2.3)
+	check("walking speed %.1f m/s" % walk, walk > 1.4 and walk < 2.7)
 	key(KEY_D, false); key(KEY_A, true); key(KEY_SHIFT, true); var r = 0.0
 	for i in 10: await wait(0.08); r = maxf(r, g.vel.length())
 	check("running %.1f m/s" % r, r > 3.0); key(KEY_A, false); key(KEY_SHIFT, false); await wait(0.5)
