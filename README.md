@@ -2,7 +2,7 @@
 
 Little games for four friends who are about to stop being friends. Windows, online through Steam.
 
-**[Download the latest version](../../releases/latest/download/GrudgeNight-Windows.zip)**, unzip the whole folder, open Steam and run `GrudgeNight.exe`. After that the game updates itself.
+**[Download the latest version](https://github.com/kaoticK9/grudge-night/raw/download/GrudgeNight-Windows.zip)**, unzip the whole folder, open Steam and run `GrudgeNight.exe`. After that the game updates itself.
 
 ![A player hiding as a plant](docs/props.jpg)
 
