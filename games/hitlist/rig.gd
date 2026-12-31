@@ -2,8 +2,10 @@ extends Node3D
 ## One cartoon person. Players and crowd use exactly this, so nothing gives a player away.
 const Outfits = preload("res://games/hitlist/outfits.gd")
 const Bag = preload("res://core/mesh_bag.gd")
+const Locker = preload("res://core/locker.gd")
 enum { IDLE, WAVE, DANCE, SWING, STUNNED, DEAD, HIDDEN, LOOK }
 
+var hammer := 0 # which one they swing, from the locker
 var outfit := 0
 var skin := 0
 var state := IDLE
@@ -17,7 +19,6 @@ var _legs: Array[MeshInstance3D] = []
 var _arms: Array[MeshInstance3D] = []
 var _hammer: MeshInstance3D
 var _stars: MeshInstance3D
-static var _hammer_mesh: ArrayMesh
 static var _star_mesh: ArrayMesh
 
 func _init() -> void:
@@ -46,14 +47,9 @@ func set_state(s: int) -> void:
 	if s == state: return
 	state = s
 	_since = 0.0
-	if s == SWING and _hammer == null:
-		if _hammer_mesh == null:
-			var b := Bag.new()
-			b.cyl(Vector3(0, -0.75, 0), 0.04, 0.04, 0.8, Color("f2d49b"), 8)
-			b.cyl(Vector3(0, -1.2, 0), 0.24, 0.24, 0.62, Color("e8392c"), 14, Vector3(PI / 2, 0, 0))
-			for z in [-0.31, 0.31]: b.cyl(Vector3(0, -1.2, z), 0.27, 0.27, 0.09, Color("ffd23f"), 14, Vector3(PI / 2, 0, 0))
-			_hammer_mesh = b.commit()
-		_hammer = MeshInstance3D.new(); _hammer.mesh = _hammer_mesh; _arms[1].add_child(_hammer)
+	if s == SWING:
+		if _hammer == null: _hammer = MeshInstance3D.new(); _arms[1].add_child(_hammer)
+		_hammer.mesh = Locker.mesh(hammer)
 	if _hammer: _hammer.visible = s == SWING
 	if s == STUNNED and _stars == null:
 		if _star_mesh == null:

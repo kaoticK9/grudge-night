@@ -8,7 +8,7 @@ func _initialize(): run()
 func run():
 	await wait(0.5); var net = root.get_node("Net"); var app = root.get_node("App")
 	change_scene_to_file("res://launcher/main.tscn"); await wait(0.5)
-	net.play_solo(); net.add_bots_to(4); net.choose("king"); await wait(0.2); check("the lobby switches game", current_scene._start.text == "Start King Thief")
+	net.play_solo(); net.add_bots_to(4); await wait(0.2); current_scene.open_game("king"); await wait(0.2); check("the lobby switches game", current_scene._start.text == "Start King Thief")
 	net.start_game("king", {"length": 60.0, "seed": 1}); await wait(5.5); var g = app.game; var s = g.sim
 	s._clock.twist = 999.0
 	for q in s.players: if q.bot: q.cool = 9999.0; q.item = -1

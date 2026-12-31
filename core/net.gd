@@ -10,6 +10,7 @@ signal launch(game_id: String, options: Dictionary)
 signal back_to_lobby()
 signal game_message(from_seat: int, type: String, data: Variant)
 signal seat_left(seat: int)
+signal open_together(game_id: String, room: String)  # the host started an outside game
 
 const Enet = preload("res://core/transport_enet.gd")
 const SteamT = preload("res://core/transport_steam.gd")
@@ -24,6 +25,7 @@ var mode := Mode.OFF
 var is_host := false
 var my_seat := -1
 var my_name := "Player"
+var my_hammer := 0
 var roster: Array = [] # {seat, name, bot}
 var in_game := false
 var pick := "hitlist"  # the game the host has chosen
@@ -105,13 +107,13 @@ func _attach(t: RefCounted) -> void:
 func _become_host() -> void:
 	is_host = true
 	my_seat = 0
-	roster = [{"seat": 0, "name": my_name, "bot": false}]
+	roster = [{"seat": 0, "name": my_name, "bot": false, "hammer": my_hammer}]
 	party_opened.emit()
 	roster_changed.emit()
 
 func _say_hello() -> void:
 	_hello = true # repeated every second until the host answers
-	_raw(_t.host_handle(), ["hello", {"v": version, "name": my_name, "secret": _t.secret}], true)
+	_raw(_t.host_handle(), ["hello", {"v": version, "name": my_name, "hammer": my_hammer, "secret": _t.secret}], true)
 
 func leave(why := "") -> void:
 	var was := mode != Mode.OFF
@@ -139,7 +141,7 @@ func add_bots_to(count: int) -> void:
 	for n in BOT_NAMES:
 		if roster.size() >= count: break
 		if roster.any(func(r): return r.name == n): continue
-		roster.append({"seat": _free_seat(), "name": n, "bot": true})
+		roster.append({"seat": _free_seat(), "name": n, "bot": true, "hammer": randi() % 7})
 	_share_roster()
 
 func remove_bot(seat: int) -> void:
@@ -150,6 +152,18 @@ func choose(id: String) -> void:
 	if not is_host: return
 	pick = id
 	_share_roster()
+
+## Tells everyone's launcher to offer this game now. They still press the button themselves.
+func open_outside(id: String) -> String:
+	var room := Crypto.new().generate_random_bytes(6).hex_encode()
+	if is_host: _everyone(["open", [id, room]])
+	return room
+
+## Your hammer changed while you're in a party.
+func wear(h: int) -> void:
+	my_hammer = h
+	if is_host and not roster.is_empty(): seat_info(0)["hammer"] = h; _share_roster()
+	elif _t and my_seat >= 0: _raw(_t.host_handle(), ["hammer", h], true)
 
 func start_game(game_id: String, options: Dictionary) -> void:
 	if not is_host: return
@@ -272,7 +286,7 @@ func _from_client(handle: int, msg: Array) -> void:
 			return
 		_seat_of[handle] = seat
 		_last[handle] = 0.0
-		roster.append({"seat": seat, "name": _clean(str(msg[1].get("name", ""))), "bot": false})
+		roster.append({"seat": seat, "name": _clean(str(msg[1].get("name", ""))), "bot": false, "hammer": clampi(int(msg[1].get("hammer", 0)), 0, 99)})
 		_raw(handle, ["welcome", seat], true)
 		_share_roster()
 		return
@@ -281,6 +295,8 @@ func _from_client(handle: int, msg: Array) -> void:
 	match msg[0]:
 		"g":
 			if msg.size() == 3 and in_game: game_message.emit(_seat_of[handle], str(msg[1]), msg[2])
+		"hammer":
+			if msg.size() > 1 and msg[1] is int and not in_game: seat_info(_seat_of[handle])["hammer"] = clampi(msg[1], 0, 99); _share_roster()
 		"bye": _on_left(handle)
 
 func _clean(n: String) -> String:
@@ -306,6 +322,8 @@ func _from_host(msg: Array) -> void:
 			roster = msg[1]
 			if msg.size() > 2: pick = str(msg[2])
 			roster_changed.emit()
+		"open":
+			if msg.size() > 1 and msg[1] is Array and msg[1].size() == 2: open_together.emit(str(msg[1][0]), str(msg[1][1]))
 		"launch":
 			roster = msg[1][2]
 			in_game = true

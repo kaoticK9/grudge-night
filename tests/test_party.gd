@@ -45,6 +45,10 @@ func run():
 	h.kick(3); await wait(12); check("kick works", c4.my_seat == -1 and h.roster.size() == 3)
 	print("    told: ", c4.get_meta("why"))
 	c4.join_steam(h.party_code()); await wait(12); check("a kicked person can't come back", c4.my_seat == -1)
+	var asked := []; a.open_together.connect(func(id, room): asked.append([id, room]))
+	var room = h.open_outside("house.backlog-hero"); await wait(); check("guests are asked to open the same game, in the same room", asked == [["house.backlog-hero", room]] and room.length() == 12)
+	a.wear(3); await wait(); check("a new hammer reaches the host", h.seat_info(1).hammer == 3)
+	h.choose("king"); await wait(); check("guests see which game the host picked", a.pick == "king")
 	var got := []
 	h.game_message.connect(func(f, t, d): got.append([f, t, d]))
 	h.start_game("hitlist", {}); await wait(); check("everyone launches", a.in_game and b.in_game)

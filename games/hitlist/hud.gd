@@ -57,6 +57,9 @@ var _view: SubViewport
 var _doll: Node3D
 var _dark := ColorRect.new()
 var _toast_id := 0
+var _task: PanelContainer
+var _task_lbl: Label
+var _task_bar := ProgressBar.new()
 var _mods := Kit.col(8)
 var _vote_row: HBoxContainer
 var _vote_cards: Array = []
@@ -103,6 +106,11 @@ func _ready() -> void:
 	_pin(_card, Vector2(0, 1), Vector2(24, -24)); _card.visible = false
 	radar.custom_minimum_size = Vector2(150, 150); radar.mouse_filter = Control.MOUSE_FILTER_IGNORE; _root.add_child(radar); _pin(radar, Vector2(1, 1), Vector2(-24, -24))
 	_root.add_child(_mods); _pin(_mods, Vector2(0.5, 0), Vector2(0, 330)); _mods.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_task = Kit.panel(Kit.box(Color(Kit.INK, 0.86), 10, 12)); _root.add_child(_task); _pin(_task, Vector2(0, 1), Vector2(24, -222)); _task.visible = false
+	var tv := Kit.col(4); tv.custom_minimum_size.x = 330; _task.add_child(tv)
+	tv.add_child(Kit.label("Secret mission, 75 points", 15, Kit.YELLOW, false, true)); _task_lbl = Kit.label("", 19, Kit.CREAM, false, true); tv.add_child(_task_lbl)
+	_task_bar.show_percentage = false; _task_bar.max_value = 1.0; _task_bar.step = 0.001; _task_bar.custom_minimum_size.y = 8; tv.add_child(_task_bar)
+	_task_bar.add_theme_stylebox_override("background", Kit.box(Color("463a5c"), 4, 0)); _task_bar.add_theme_stylebox_override("fill", Kit.box(Kit.YELLOW, 4, 0))
 	# gadget
 	_slot = Kit.panel(Kit.box(Color(Kit.INK, 0.86), 10, 12)); _root.add_child(_slot); _pin(_slot, Vector2(1, 1), Vector2(-24, -186)); _slot.visible = false
 	var sr := Kit.row(12); _slot.add_child(sr)
@@ -211,6 +219,9 @@ func votes(n: Array) -> void:
 		_vote_cards[i][1].text = "" if n[i] == 0 else ("1 vote" if n[i] == 1 else "%d votes" % n[i])
 		_vote_cards[i][0].add_theme_stylebox_override("panel", Kit.box(Color("4a3a6b") if i == mine else Kit.INK2, 10, 14, Kit.YELLOW, 3 if i == mine else 0))
 
+func mission(t: String) -> void: _task.visible = t != ""; _task_lbl.text = t; _task_bar.value = 0
+func mission_progress(v: float) -> void: _task_bar.value = v
+
 func hush() -> void:
 	_toast_id += 1
 	_big.modulate.a = 0; _small.modulate.a = 0
@@ -254,7 +265,8 @@ func clear_table() -> void:
 
 func set_playing(on: bool) -> void:
 	radar.visible = on and not lite; top.visible = on; _scores.visible = on; _feed.visible = on
-	if not on: _card.visible = false; _slot.visible = false
+	_feed.visible = true
+	if not on: _card.visible = false; _slot.visible = false; _task.visible = false
 
 func toggle_menu(resume: Callable, quit: Callable) -> void:
 	if menu: menu.queue_free(); menu = null; return

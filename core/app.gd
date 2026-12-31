@@ -1,6 +1,9 @@
 extends Node
 ## Settings, and moving everyone between the lobby and a game.
 const Registry = preload("res://games/registry.gd")
+const Locker = preload("res://core/locker.gd")
+const Library = preload("res://core/library.gd")
+var library: Node
 const FILE := "user://settings.cfg"
 var player_name := ""
 var look_speed := 1.0
@@ -27,6 +30,8 @@ func _ready() -> void:
 		mods = c.get_value("me", "mods", "vote")
 		map = c.get_value("me", "map", "mix")
 	if args.has("name"): player_name = args.name
+	Locker.load_all(); Net.my_hammer = Locker.chosen
+	library = Library.new(); add_child(library)
 	apply()
 	if args.has("shots"): _shoot()
 	Net.launch.connect(_launch)
@@ -40,6 +45,11 @@ func apply() -> void:
 		var want := DisplayServer.WINDOW_MODE_FULLSCREEN if fullscreen else DisplayServer.WINDOW_MODE_WINDOWED
 		var is_full := DisplayServer.window_get_mode() == DisplayServer.WINDOW_MODE_FULLSCREEN
 		if is_full != fullscreen: DisplayServer.window_set_mode(want)
+
+## After a match: saves your numbers and says so if they unlocked a hammer.
+func record(d: Dictionary, hud: Node) -> void:
+	if args.has("autoplay"): return
+	for n in Locker.record(d): hud.feed("Unlocked: %s. It's in your locker." % n, Color("ffc21a"))
 
 func save() -> void:
 	apply()

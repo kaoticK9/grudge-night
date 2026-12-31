@@ -4,6 +4,8 @@ extends RefCounted
 ## 2D positions are (x, z) in metres.
 const Bag = preload("res://core/mesh_bag.gd")
 const Museum = preload("res://games/hitlist/museum.gd")
+const Fair = preload("res://games/hitlist/fairground.gd")
+const NAMES := {"plaza": "The market", "museum": "The museum", "fair": "The fairground"}
 const EDGE := 23.0
 const DOOR_HALF := 1.5
 const DOOR_DEPTH := 4.0
@@ -29,10 +31,11 @@ static func use(map: String) -> void:
 	current = map
 	if not _made.has(map):
 		circles = []; boxes = []; spots = []; grid = null
-		if map == "museum":
-			Museum.obstacles(circles, boxes)
+		if map in ["museum", "fair"]:
+			var m: GDScript = Museum if map == "museum" else Fair
+			m.obstacles(circles, boxes)
 			_make_grid()
-			for s in Museum.spots(): _spot(s[0], s[1], s[2])
+			for s in m.spots(): _spot(s[0], s[1], s[2])
 		else: _plaza()
 		_made[map] = [circles, boxes, grid, spots]
 	circles = _made[map][0]; boxes = _made[map][1]; grid = _made[map][2]; spots = _made[map][3]
@@ -173,6 +176,7 @@ static func camera_clear(from: Vector3, to: Vector3) -> Vector3:
 static func build(parent: Node3D, dusk: bool) -> void:
 	setup()
 	if current == "museum": Museum.build(parent, dusk); return
+	if current == "fair": Fair.build(parent, dusk); return
 	var rng := RandomNumberGenerator.new(); rng.seed = 7
 	var b := Bag.new(); var glow := Bag.new()
 	var stone := Color("dcb98e"); var stone2 := Color("cfa677"); var cream := Color("fbeccb"); var wood := Color("8a5836")

@@ -160,7 +160,7 @@ func _on_msg(from: int, type: String, d: Variant) -> void:
 
 func _rig(seat: int) -> Node3D:
 	if not _rigs.has(seat):
-		var r := Rig.new(); add_child(r); r.dress(LOOKS[seat], seat); _rigs[seat] = r
+		var r := Rig.new(); add_child(r); r.dress(LOOKS[seat], seat); r.hammer = Net.seat_info(seat).get("hammer", 0); _rigs[seat] = r
 		var l := Label3D.new(); l.text = _name(seat); l.font = Kit.head(); l.font_size = 48; l.outline_size = 18; l.pixel_size = 0.0055; l.modulate = Kit.SEATS[seat].lightened(0.15); l.outline_modulate = Kit.INK
 		l.billboard = BaseMaterial3D.BILLBOARD_ENABLED; l.position.y = 2.55; l.visible = seat != Net.my_seat; r.add_child(l)
 		var t := TorusMesh.new(); t.inner_radius = 0.42; t.outer_radius = 0.54; t.rings = 24; t.ring_segments = 6
@@ -350,6 +350,8 @@ func _final(d: Array) -> void:
 	if App.args.has("autoplay"): print("CHECK worst-position-gap=%.2fm" % _worst); print("FINAL ", d.map(func(p): return [p.name, p.score, p.time, p.shoves, p.falls]))
 	phase = "final"; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if hud.menu: hud.toggle_menu(Callable(), Callable())
+	for i in d.size():
+		if d[i].seat == Net.my_seat: App.record({"matches": 1, "wins": int(i == 0 and d[i].score > 0), "bonks": d[i].shoves}, hud)
 	hud.set_playing(false); hud.prompt(""); Sfx.play("win"); _world.visible = false; _beam.visible = false
 	for r in _rigs.values(): r.visible = false
 	var hs := [1.6, 1.1, 0.7, 0.35]; var xs := [0.0, -1.8, 1.8, 3.6]

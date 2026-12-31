@@ -124,6 +124,9 @@ func _on_msg(from: int, type: String, d: Variant) -> void:
 			if d.by == Net.my_seat: hud.shout("Not your hunter", "Everyone can see you for a few seconds", Kit.RED)
 			else: hud.feed("%s panicked and gave themselves away" % _name(d.by))
 		"feed": hud.feed(d)
+		"hammer": rigs[d[0]].hammer = d[1]
+		"mission": hud.mission(d)
+		"mission_done": hud.mission(""); Sfx.play("good", -8); hud.feed("Mission done: +%d" % d, Kit.YELLOW)
 		"votes": hud.votes(d)
 		"freeze":
 			frozen = d == 2
@@ -151,7 +154,7 @@ func _on_msg(from: int, type: String, d: Variant) -> void:
 			else: hud.feed("%s bonked the golden guest" % _name(d.by), Kit.YELLOW)
 		"gold_gone": _golden(-1); hud.feed("The golden guest got away", Kit.YELLOW)
 		"over":
-			phase = "over"; left = d.secs; aimed = -1; gadget = -1; hud.gadget(-1); _lights(false); _golden(-1); heart = 0; _clear_marks()
+			phase = "over"; left = d.secs; aimed = -1; gadget = -1; hud.gadget(-1); hud.mission(""); _lights(false); _golden(-1); heart = 0; _clear_marks()
 			Sfx.play("gong")
 			hud.hush(); seen = 0; hud.prompt("")
 			if not d.last: hud.table(d.table, "Round over", "Next: %s" % Sim.ROUNDS[info.i + 1].title, false); hud.ballot(d.choices); voting = not d.choices.is_empty()
@@ -166,7 +169,7 @@ func _round(d: Dictionary) -> void:
 	contract = null; hud.target(null)
 	if not hud.menu: Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	hud.clear_table(); hud.set_playing(true); _clear_marks(); play.clear(); seen = 0
-	gadget = -1; hud.gadget(-1); _things.clear(); _smokes.clear(); _gold = -1; _lights(false, true)
+	gadget = -1; hud.gadget(-1); hud.mission(""); _things.clear(); _smokes.clear(); _gold = -1; _lights(false, true)
 	for c in props.get_children(): c.queue_free()
 	if _built != [d.map, d.dusk]: Plaza.use(d.map); _set_world(d.dusk)
 	for r in rigs: r.queue_free()
@@ -175,9 +178,10 @@ func _round(d: Dictionary) -> void:
 		var r := Rig.new(); add_child(r); r.dress(d.outfits[e], d.skins[e]); r.visible = false; rigs.append(r)
 	hud.round_info("Round %d of %d%s%s" % [d.i + 1, d.of, ", double points" if d.mult > 1 else "", "" if mods.is_empty() else "\n" + Mods.names(mods)])
 	hud.modifiers(mods)
-	hud.shout(d.title, d.rule, Kit.YELLOW, 6.0)
+	hud.shout(d.title, "%s. %s" % [Plaza.NAMES[d.map], d.rule], Kit.YELLOW, 6.0)
 
 func _on_hud(d: Dictionary) -> void:
+	hud.mission_progress(d.mission)
 	swings = d.swings; prop_secs = d.prop; prop_left = d.prop_left
 	left = d.left; respawn = d.respawn; cool = d.cool; heart = d.heart
 	hud.radar.warm = d.warm; hud.radar.dir = d.dir; hud.style(d.style)
@@ -376,7 +380,7 @@ func _physics_process(dt: float) -> void:
 			sim.out.connect(func(seat, type, d, rel):
 				if seat < 0: Net.send_all(type, d, rel)
 				else: Net.send_to(seat, type, d, rel))
-			sim.start(Net.roster.map(func(r): return {"seat": r.seat, "name": r.name, "bot": r.bot or r.get("gone", false)}), _options)
+			sim.start(Net.roster.map(func(r): return {"seat": r.seat, "name": r.name, "bot": r.bot or r.get("gone", false), "hammer": r.get("hammer", 0)}), _options)
 	if sim:
 		_acc += dt
 		while _acc >= 1.0 / 30.0: _acc -= 1.0 / 30.0; sim.tick(1.0 / 30.0)
@@ -543,6 +547,8 @@ func _final(d: Array) -> void:
 	if App.args.has("autoplay"): print("CHECK undrawn=%d worst-position-gap=%.2fm frames=%d" % _worst); print("FINAL ", d.map(func(p): return [p.name, p.score, p.kills, p.stuns, p.oops]))
 	phase = "final"; Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	if hud.menu: hud.toggle_menu(Callable(), Callable())
+	for i in d.size():
+		if d[i].seat == Net.my_seat: App.record({"matches": 1, "wins": int(i == 0 and d[i].score > 0), "bonks": d[i].kills, "oops": d[i].oops, "missions": d[i].missions, "best": d[i].best}, hud)
 	_ring.visible = false; hud.set_playing(false); hud.heart(0, 1); hud.dim(0)
 	Sfx.play("win")
 	var hs := [1.25, 0.85, 0.5, 0.0]; var xs := [0.0, -1.7, 1.7, 3.3]

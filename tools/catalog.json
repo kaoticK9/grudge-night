@@ -1,0 +1,7 @@
+{
+  "name": "Grudge Night",
+  "games": [
+    {"id": "backlog-hero", "name": "Backlog Hero", "maker": "kaoticK9", "line": "Early alpha. New versions show up here as soon as they're released.", "kind": "follow",
+     "follow": "https://raw.githubusercontent.com/kaoticK9/Backlog-Hero-Updates/main/latest.json", "exe": "App/Backlog.exe", "version_file": "App/VERSION.txt", "size": 274117902}
+  ]
+}

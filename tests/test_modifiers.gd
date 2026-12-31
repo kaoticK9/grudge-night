@@ -51,6 +51,22 @@ func _init():
 
 	const Plaza = preload("res://games/hitlist/plaza.gd")
 	Plaza.use("museum"); check("no bonking through walls", Plaza.blocked(Vector2(-9.4, -10), Vector2(-7.6, -10)) and not Plaza.blocked(Vector2(-7, -10), Vector2(-5, -10))); Plaza.use("plaza")
+	# secret missions: set each one up by hand and see it pay out
+	for id in Sim.MISSIONS:
+		s = mk([], "off"); to_play(s); s._cues.clear(); p = s.P(0); p.mission = id; p.m_t = 0.0; p.m_n = 0; p.score = 0
+		var tt = s.P(p.target).ent; s.pos[p.ent] = Vector2(-1, -14); var need: float = Sim.MISSIONS[id][1]
+		for i in int((need + 1.0) * 30):
+			if p.mission != id: break
+			p.emote = {"stage": 2, "party": 2, "wave": 1}.get(id, 0); s.st[p.ent] = p.emote
+			if id in ["wave", "shadow"]: s.pos[tt] = s.pos[p.ent] + Vector2(1.5, 0)
+			if id in ["crowd", "party"]:
+				var k := 0
+				for e in s.pos.size():
+					if s.owner[e] == -1 and k < 3: s.pos[e] = s.pos[p.ent] + Vector2.from_angle(k * 2.0) * 1.3; s.st[e] = 2; k += 1
+			if id == "present": s.crates = [{"id": 1, "at": s.pos[p.ent]}]; s._props(0.01)
+			if id == "tour" and i == 10: s.pos[p.ent] = Vector2(0, 17.5)
+			s._missions(1.0 / 30)
+		check("mission: %s pays %d" % [Sim.MISSIONS[id][0], p.score], p.missions == 1 and p.score == 75)
 	s = mk([], "vote"); while s.phase != "over": s.tick(1.0 / 30)
 	check("vote: three choices", s.choices.size() == 3); var pick = s.choices[2]
 	for i in 3: s.input(i, "vote", 2)

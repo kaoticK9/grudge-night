@@ -41,7 +41,7 @@ var _next_id := 0
 var mods: Array = []        # this round's modifiers
 var mods_mode := "vote"     # vote, random or off
 var maps := "mix"           # mix, plaza or museum
-var _first_map := 0
+var _maps := ["plaza", "museum", "fair"]
 var forced: Array = []      # tests can fix the modifiers
 var choices: Array = []
 var votes := {}             # seat -> 0..2
@@ -75,11 +75,11 @@ func start(roster: Array, opts: Dictionary) -> void:
 	mods_mode = str(opts.get("mods", "vote"))
 	forced = opts.get("force", [])
 	maps = str(opts.get("map", "mix"))
-	_first_map = rng.randi() % 2
+	_shuffle(_maps)
 	for r in roster:
 		players.append({"seat": r.seat, "name": r.name, "bot": r.bot, "ent": -1, "score": 0, "kills": 0, "stuns": 0, "oops": 0, "best": 0,
 			"target": -1, "alive": true, "respawn": 0.0, "cool": 0.0, "exposed": 0.0, "style": 0.0, "run": false,
-			"play": Playback.new(0.1), "last": -1, "bot_t": 0.0, "gadget": -1, "use_t": 0.0, "nemesis": -1, "grudges": 0, "used": 0, "nerve": 0.0, "emote": 0, "swings": 1, "prop_left": 1, "prop": false, "was": 0, "prop_t": 0.0, "still": Vector2.INF})
+			"play": Playback.new(0.1), "last": -1, "bot_t": 0.0, "gadget": -1, "use_t": 0.0, "nemesis": -1, "grudges": 0, "used": 0, "nerve": 0.0, "emote": 0, "swings": 1, "prop_left": 1, "prop": false, "was": 0, "prop_t": 0.0, "hammer": int(r.get("hammer", 0)), "mission": "", "m_t": 0.0, "m_n": 0, "missions": 0, "m_wait": 0.0, "still": Vector2.INF})
 	_next_round()
 
 func P(seat: int) -> Dictionary:
@@ -130,7 +130,7 @@ func _next_round() -> void:
 		p.swings = 1; p.prop_left = 1; p.prop = false
 		p.ent = ids[k]; owner[p.ent] = p.seat
 		p.alive = true; p.exposed = 0.0; p.cool = 0.0; p.style = 0.0; p.run = false; p.target = -1; p.emote = 0; p.gadget = -1; p.nemesis = -1
-		p.play.clear()
+		p.play.clear(); p.mission = ""; p.m_wait = rng.randf_range(4, 9)
 	crates.clear(); smokes.clear(); peels.clear(); golden = -1; event = ""; event_t = 0.0; _crate_t = 3.0
 	_cues = [length * 0.68, length * 0.3]
 	var out_now := 0
@@ -149,7 +149,7 @@ func _next_round() -> void:
 	_send_snap()
 
 func _map() -> String:
-	return ["plaza", "museum"][(round_i + _first_map) % 2] if maps == "mix" else maps
+	return _maps[round_i % 3] if maps == "mix" else maps
 
 func has(m: String) -> bool: return m in mods
 
@@ -183,11 +183,11 @@ func vote(p: Dictionary, i: int) -> void:
 	if votes.size() == players.size(): left = minf(left, 2.5)
 
 func _table() -> Array:
-	var t := players.map(func(p): return {"seat": p.seat, "name": p.name, "score": p.score, "kills": p.kills, "stuns": p.stuns, "oops": p.oops, "best": p.best,
+	var t := players.map(func(p): return {"seat": p.seat, "name": p.name, "score": p.score, "kills": p.kills, "stuns": p.stuns, "oops": p.oops, "best": p.best, "missions": p.missions,
 		"outfit": p.was if p.prop else outfit[p.ent], "skin": skin[p.ent], "award": ""})
 	t.sort_custom(func(a, b): return a.score > b.score)
 	# one silly award each, handed out in this order
-	for w in [["oops", 2, "Menace to the public"], ["stuns", 1, "Eyes in the back of the head"], ["grudges", 1, "Never forgets a face"], ["used", 3, "Gadget goblin"], ["best", 250, "Bonk connoisseur"], ["kills", 1, "Gets the job done"]]:
+	for w in [["oops", 2, "Menace to the public"], ["stuns", 1, "Eyes in the back of the head"], ["grudges", 1, "Never forgets a face"], ["missions", 3, "Double agent"], ["used", 3, "Gadget goblin"], ["best", 250, "Bonk connoisseur"], ["kills", 1, "Gets the job done"]]:
 		var top: Dictionary = {}
 		for r in t:
 			if r.award == "" and P(r.seat)[w[0]] >= w[1] and (top.is_empty() or P(r.seat)[w[0]] > P(top.seat)[w[0]]): top = r
@@ -277,6 +277,7 @@ func strike(p: Dictionary, e: int) -> void:
 		if p.swings <= 0: return
 		p.swings = 0
 	p.cool = 1.4
+	out.emit(-1, "hammer", [p.ent, p.hammer], true)
 	st[p.ent] = SWING; timer[p.ent] = 0.55
 	_aim(p.ent, pos[e])
 	var who: int = owner[e]
@@ -489,7 +490,7 @@ func tick(dt: float) -> void:
 			var p := P(owner[e])
 			if p.bot: _bot(p, dt)
 			else: _human(p, dt)
-	if phase == "play": _props(dt); _events(dt)
+	if phase == "play": _props(dt); _events(dt); _missions(dt)
 	_style(dt)
 	_snap += dt; _hud += dt
 	if _snap >= 0.05: _snap = 0.0; _send_snap()
@@ -531,7 +532,7 @@ func _send_hud() -> void:
 	var scores := players.map(func(p): return [p.seat, p.score])
 	for p in players:
 		if p.bot: continue
-		var d := {"left": left, "scores": scores, "style": p.style, "warm": -1.0, "dir": null, "heart": 0.0, "respawn": p.respawn if not p.alive else 0.0, "cool": maxf(0, p.cool), "gadget": p.gadget, "swings": p.swings, "prop": p.prop_t if p.prop else 0.0, "prop_left": p.prop_left}
+		var d := {"left": left, "scores": scores, "style": p.style, "warm": -1.0, "dir": null, "heart": 0.0, "respawn": p.respawn if not p.alive else 0.0, "cool": maxf(0, p.cool), "mission": p.m_t / MISSIONS[p.mission][1] if p.mission != "" else 0.0, "gadget": p.gadget, "swings": p.swings, "prop": p.prop_t if p.prop else 0.0, "prop_left": p.prop_left}
 		if p.target >= 0 and P(p.target).alive and p.alive:
 			var v: Vector2 = pos[P(p.target).ent] - pos[p.ent]
 			d.warm = clampf(1.0 - (v.length() - 2.0) / 32.0, 0.0, 1.0)
@@ -567,6 +568,7 @@ func _props(dt: float) -> void:
 				if p.prop: continue
 				if p.gadget >= 0 and p.swings > 0: continue
 				p.swings = 1
+				if p.mission == "present": p.m_t = 1.0
 				if p.gadget < 0:
 					p.gadget = _gift(p); p.use_t = rng.randf_range(3, 14)
 					out.emit(p.seat, "gadget", p.gadget, true)
@@ -633,6 +635,47 @@ func _party(at: Vector2, r: float, secs: float) -> void:
 		if owner[e] != -1 or st[e] >= SWING and st[e] != LOOK or pos[e].distance_to(at) > r: continue
 		var m: Dictionary = mind[e]
 		m.mode = "idle"; m.t = secs + rng.randf_range(-0.6, 0.6); m.face = null; m.kind = "look"; st[e] = DANCE
+
+# ---------------------------------------------------------------- secret missions
+## id: what the player is told, how long or how often, and it's private to them.
+const MISSIONS := {
+	"stage": ["Dance in front of the stage", 4.0], "wave": ["Wave right next to your target", 0.8], "present": ["Open a present", 1.0], "crowd": ["Stand still in a group of three or more", 7.0],
+	"shadow": ["Stay close to your target", 12.0], "calm": ["Don't run for a while", 35.0], "party": ["Dance beside someone who's dancing", 4.0], "tour": ["Visit both ends of the map", 2.0]}
+
+func _missions(dt: float) -> void:
+	for p in players:
+		if p.bot or not p.alive: continue
+		if p.mission == "":
+			p.m_wait -= dt
+			if p.m_wait > 0.0: continue
+			var pool := MISSIONS.keys().filter(func(m): return m != p.get("m_last", ""))
+			p.mission = pool[rng.randi() % pool.size()]; p.m_last = p.mission; p.m_t = 0.0; p.m_n = 0
+			out.emit(p.seat, "mission", MISSIONS[p.mission][0], true)
+			continue
+		var at := pos[p.ent]; var moving: bool = p.has("m_at") and at.distance_to(p.m_at) > 0.4 * dt; p.m_at = at
+		var t := P(p.target) if p.target >= 0 else {}
+		var near := pos[t.ent].distance_to(at) if not t.is_empty() and t.alive else 99.0
+		var ok := false
+		match p.mission:
+			"stage": ok = st[p.ent] == DANCE and at.distance_to(Vector2(0, -15)) < 6.5
+			"wave": ok = st[p.ent] == WAVE and near < 3.5
+			"shadow": ok = near < 6.0
+			"calm":
+				ok = true
+				if p.run: p.m_t = 0.0
+			"crowd", "party":
+				var n := 0
+				for e in pos.size():
+					if e != p.ent and owner[e] != -2 and st[e] < DEAD and pos[e].distance_to(at) < 2.6 and (p.mission == "crowd" or st[e] == DANCE): n += 1
+				ok = (n >= 2 and not moving) if p.mission == "crowd" else (n >= 1 and st[p.ent] == DANCE)
+			"tour":
+				if at.y < -12.0: p.m_n |= 1
+				if at.y > 16.0: p.m_n |= 2
+				p.m_t = float((p.m_n & 1) + (p.m_n >> 1))
+		if ok: p.m_t += dt
+		if p.m_t >= MISSIONS[p.mission][1]:
+			p.mission = ""; p.m_wait = rng.randf_range(10, 18); p.missions += 1
+			out.emit(p.seat, "mission_done", _score(p, 75), true)
 
 # ---------------------------------------------------------------- modifiers
 func hide_as_prop(p: Dictionary) -> void:

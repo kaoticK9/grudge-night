@@ -14,6 +14,10 @@ const LIST := [
 	{"name": "The Pilot", "coat": "6d6f45", "trim": "e8d8b0", "legs": "4a4630", "hat": "goggles"},
 	{"name": "The Jogger", "coat": "ef5d9a", "trim": "ffffff", "legs": "e04285", "hat": "headband"},
 	{"name": "The Birthday Guest", "coat": "17a398", "trim": "ff5a4e", "legs": "f1e6d0", "hat": "party"},
+	{"name": "The Astronaut", "coat": "e9edf5", "trim": "f58a1f", "legs": "d3d9e6", "hat": "helmet"},
+	{"name": "The Pirate", "coat": "8f1f2d", "trim": "f2c94c", "legs": "2a2433", "hat": "tricorn"},
+	{"name": "The Beekeeper", "coat": "f1e2b4", "trim": "2a2433", "legs": "e3cf96", "hat": "veil"},
+	{"name": "The Frog", "coat": "5cb84a", "trim": "f6f0b8", "legs": "3f8f3a", "hat": "frog"},
 ]
 const SKINS := ["f3cda8", "d9a06f", "a86c43", "6f4429"]
 const HAIR := ["3a2418", "8a5a2b", "1f1a1d", "c9803a"]
@@ -44,7 +48,7 @@ static func body(o: int, skin: int) -> ArrayMesh:
 		b.ball(Vector3(s * 0.285, 1.45, 0), 0.05, sk, Vector3.ONE, 6)
 	b.ball(Vector3(0, 1.42, -0.29), 0.045, sk.darkened(0.12), Vector3.ONE, 8)
 	b.box(Vector3(0, 1.335, -0.258), Vector3(0.1, 0.018, 0.03), sk.darkened(0.45))
-	if not d.hat in ["afro", "souwester"]:
+	if not d.hat in ["afro", "souwester", "frog"]:
 		b.ball(Vector3(0, 1.5, 0.045), 0.293, hair, Vector3(1.0, 0.95, 0.93), 14)
 	var top := 1.62
 	match d.hat:
@@ -90,6 +94,19 @@ static func body(o: int, skin: int) -> ArrayMesh:
 		"headband":
 			b.cyl(Vector3(0, 1.62, 0.0), 0.277, 0.292, 0.09, trim, 16)
 			b.ball(Vector3(0, 1.72, 0.27), 0.14, hair, Vector3.ONE, 10)
+		"helmet":
+			b.cyl(Vector3(0, 1.2, 0), 0.33, 0.36, 0.12, trim, 16); b.ball(Vector3(0, 1.62, 0.1), 0.38, coat, Vector3(1, 0.95, 0.9), 16); b.cyl(Vector3(0, 1.74, -0.17), 0.33, 0.36, 0.1, trim, 16, Vector3(-0.5, 0, 0))
+			b.box(Vector3(0, 0.9, 0.34), Vector3(0.42, 0.55, 0.22), Color("c3cad9")); b.cyl(Vector3(0.3, 2.05, 0.1), 0.015, 0.015, 0.3, trim, 5); b.ball(Vector3(0.3, 2.22, 0.1), 0.05, trim)
+		"tricorn":
+			for k in 3: b.box(Vector3(sin(k * TAU / 3) * 0.24, top + 0.13, -cos(k * TAU / 3) * 0.24 + 0.02), Vector3(0.62, 0.26, 0.06), Color("2a2433"), Vector3(-0.35, -k * TAU / 3, 0))
+			b.ball(Vector3(0, top + 0.08, 0), 0.27, Color("2a2433"), Vector3(1, 0.8, 1), 12); b.ball(Vector3(0, top + 0.16, -0.31), 0.07, Color("fff6e6")); b.cyl(Vector3(0.1, 1.5, -0.27), 0.075, 0.075, 0.04, Color("1b1620"), 10, Vector3(PI / 2, 0, 0))
+		"veil":
+			b.cyl(Vector3(0, top, 0), 0.52, 0.58, 0.05, Color("e9d9a0"), 18); b.ball(Vector3(0, top + 0.03, 0), 0.28, Color("e9d9a0"), Vector3(1, 0.7, 1), 12); b.cyl(Vector3(0, top + 0.05, 0), 0.285, 0.29, 0.07, trim, 14)
+			for k in 12: b.cyl(Vector3(cos(k * TAU / 12) * 0.42, 1.4, sin(k * TAU / 12) * 0.42), 0.012, 0.012, 0.44, trim, 4)
+			for y in [1.2, 1.36, 1.5]: b.cyl(Vector3(0, y, 0.0), 0.43, 0.43, 0.012, trim, 18)
+		"frog":
+			b.ball(Vector3(0, 1.58, 0.07), 0.33, coat, Vector3(1.02, 0.95, 0.95), 14)
+			for q in [-1, 1]: b.ball(Vector3(q * 0.17, 1.9, -0.04), 0.13, coat, Vector3.ONE, 10); b.ball(Vector3(q * 0.17, 1.92, -0.13), 0.085, Color("ffffff"), Vector3.ONE, 8); b.ball(Vector3(q * 0.17, 1.92, -0.2), 0.045, Color("1b1620"), Vector3.ONE, 6)
 		"party":
 			b.cyl(Vector3(0, top + 0.27, 0), 0.015, 0.21, 0.48, trim, 14)
 			b.cyl(Vector3(0, top + 0.2, 0), 0.115, 0.15, 0.08, Color("ffe066"), 14)

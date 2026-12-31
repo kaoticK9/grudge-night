@@ -24,8 +24,15 @@ HITLIST
   them for 100 points and a new disguise. Guess wrong and you're the one exposed.
 
 MAPS
-The market and the museum. The host picks one, or a new one each round.
+The market, the museum and the fairground. The host picks one, or a new one each round.
 In the museum, some people are marble. You can't hit through walls.
+
+SECRET MISSIONS
+Every so often you get a private errand, like dancing by the stage or waving at
+your target. Each one pays 75. Watch for people doing odd things.
+
+HAMMERS
+Your locker in the launcher has eight. Unlock them by playing.
 
 GADGETS (walk over a present, press E to use it)
 Boombox: everyone in the crowd nearby dances. Press 2 or stick out.
@@ -60,3 +67,12 @@ KING THIEF (the host clicks it in the lobby)
   bar, crumbling floor, cannons and wind.
 - Presents hold a boxing glove, a bomb, or a swap that steals the king's spot.
 WASD run | Space jump | Mouse look | Left click swing | E or right click use item
+
+OTHER GAMES
+Games made by friends show up in the launcher too. Press Install, then Play.
+They're separate programs, so only install ones from people you trust.
+If the host opens one, everyone in the party is asked to join in.
+
+PUBLISHING YOUR OWN GAME
+Publish > My games walks you through it. You need a free GitHub account, and
+the launcher's owner has to approve your maker card once.
