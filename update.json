@@ -1,8 +1,8 @@
 {
-  "build": 3,
+  "build": 4,
   "engine": "4.6.3",
-  "file": "game-3.pck",
-  "notes": "Six modifiers, voting between rounds, gadgets and events",
-  "sha256": "c77574e72c82c36929d1e73bdd79318aecc0c56c9e1c5c5df485d7bdae78c82e",
-  "sig": "Nu9kpo+aXXNbRpvdyrQ49mjpu7/6nY5k4B/FKttiTuSqViZ/makSTWD0D580461Mfkn25BXrHqKmIP/NeEh3bHgM2GuNwCrvNb6+70q23QMR//cPnsZkkahh3I+lVqCb56wQrHst8l0ffihkk/2rXb/vS/YMzpbFtMQzdFmBgkOG6Cd69m/7tsvuDsV83WobHm4RAUqu7OgAZCRtWcH9yK4IHxGjg3zfrwN5cRXGhegvw8jeQ9545TfpkL5E3aJEVg62t1OCQHmSj/8k+CxHLP2yX6ycld+rGl07ZrV7sw/OqXPlKW3ARnSHWTYAUY6DrlDX51e9vrbEAW7iKBdmFBlG7pYwyDHWu0FP8GoLG2AGdqIBWDTAmYXqagOiGyUwJzp6ERidUPrKhghilykr8YM3BpFRbX8dTI5x6+/oGxmR1D5COAZlaKyHtfwInpg0aC9xa6SoQb/kxFlu7zjoFKSySXIKCl5OphJXDWovySe1FLl8ZQ+jl+nTHLFobPKC"
+  "file": "game-4.pck",
+  "notes": "King Thief, a whole second game, and a museum map for Hitlist",
+  "sha256": "24ac7d439340a48515b41e45cb2b47c1438a16b35b0caaa76a37da62800eab93",
+  "sig": "EsAUTHz8S9jjBZc9ib4cipltVjpLQqP5x0TnH7WXmjIoX1uA9VMDCbcDlv7kpbkm/drplp8CQFOfubJvEpo8r5snl7tKGY3LVkYQ18Y8oDQNV+azOOUJ1EFL+XUlRFFFPMx0LloFpiEY7Z3zCJhw8DQXknU6EyNWVj4E5W7F4H9e741RDeYVQ5zYzBQFabvEWDKj+cBhQdUG5K1lP6Jul4gcFdzttV3i17nL5UJlBIAQAknIxrGNQsTJYZQhs9d12RyHUvi2iLg4ImRAEVlVP/wcDwoNSBfkWtSMpLEappp/bv3jM71jrR66YrElv9/ueoIvDDIl+yDVO6QaxxadvlZiwX6Vn5X703ahgcBYcbpx2D1vula84sTwfPs7q/vyjCd4NBP/3iZRSGMS1c4LCG07kIgypjnG/jepZVSopBFfqx/XjgP/RhCfEnBebK7Wqwhm9gUQ87aGTh1dxpxLerC2nChs5gx+X+mBYBPxuJ7m2mStO3p1e5yKosjlkATR"
 }
