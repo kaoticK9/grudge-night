@@ -1,8 +1,8 @@
 {
-  "build": 5,
+  "build": 6,
   "engine": "4.6.3",
-  "file": "game-5.pck",
-  "notes": "It's a launcher now: add your own games. Plus a fairground, missions and hammers",
-  "sha256": "39634daa863c7c544e4983f3f15b9f87bacfa33ff5a76410e5a3e4a5d3d83314",
-  "sig": "D9N8XGwazFUJ20IrHxWBaH9u6DOE1pUu1crKmx5JKy1Vx4h/Wg2KjBZS02SkSu1RIqDXC5Z38WiwGh7+YB+1MxFOjv1hXUHOMJJLl117RPYZWEgHyijZ1xXJyOvCQPlcVYayibbOvqxCXw0zTmxW8D/KQ0Juz6NY6axOPAMgUko3mYaGDnRuc75xujX0ZzuziYAPLrbRs3ed+w14bK1cr4yGHIjRSixIzeaX0icWmhYrImEfK2Yg9ws2pN9A39HJS9zVpMkm1yqdCE4VU3x/7RAC9WoKZhd0s5INUXJzt1/Yy5uBdmhFXhXsLiD5h3+fJxGPjeUh40WovHP99bFH02LEjEd6rmMSTn5nPhzIpHPbjPN/4rRx0zDhj3f8Nw5tZHnE+rVkdz6/l7C2uBXH6GcoYq2U27M6yVKuCHAqIyZtqlk0DoxWHVVxEb1YMDJVhFLgE2cBnN7BkyXgBO+fatoY5LHmHI2lY1OvLdoklKHY706UDQCuLn4QH5+YmKTG"
+  "file": "game-6.pck",
+  "notes": "KFLauncher: icon home page, your Steam games, friends, party chat and news",
+  "sha256": "e3086c5d9d92f5d1e804391b466312674e295419747fc241efed1d9137044a1d",
+  "sig": "yWBcKvJCL7krKSCDPzWPknyO1oc8a61cL0JD7XAjhcGRJ4GAnpkqIOZgEdIU8R9P2HtCK9tE2byUrUn/v1G9xyUFoU4dXyyTs+V11evh5YQuNC0XgzpBDZaP87tMTaSbS8Q1A55wDr7uRR4cR2M6ZAgXlJipPDpt9pfr7CeEmsfyG2IFRYa83+jqruD/W/MEx67yya8+NdM5aU3MvJDvdwRmf9HAolReKzfatiQrltobyt+ORPNLOBBo6Ty/1QkLBkb3qN+Jsv2ftkqKdxKuGvvxqOC5NIIqhMP5wNwImaJokll5S5ijMy0x+wp4B89qgkbd3B9z8Ya9oPkCpq9PEU9vSXQuIWctbxtaARI9sPNHA0o0ZKiQ4ecWrCl5tMTbzps3NckLmQg0QbvWSp02PhGQ7wqLTHa4hk+hLMbz52+BMVCg92EjC07XuMqhDfRZRsfMrf/cYyhlDB+InnQfUIYXTN5aKztIUqqDLUVm1VLfYetUkvUZdeQtaT0lb7aL"
 }

@@ -1,3 +1,3 @@
-# Grudge Night download
+# KFLauncher download
 
-**[GrudgeNight-Windows.zip](https://github.com/kaoticK9/grudge-night/raw/download/GrudgeNight-Windows.zip)** is the game. The other files are for its updater.
+**[KFLauncher-Windows.zip](https://github.com/kaoticK9/grudge-night/raw/download/KFLauncher-Windows.zip)** is the launcher. The other files are for its updater. Older GrudgeNight copies update themselves into it.
