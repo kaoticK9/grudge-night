@@ -2,6 +2,8 @@
 
 Any Windows game works, whatever it was made with. So does any web game with an https address. Your game needs no changes.
 
+Using an AI assistant? Give it this repo's [AGENTS.md](../AGENTS.md). It can pack and publish your game with `tools/kf_publish.py`, without opening the launcher.
+
 ## Once
 1. Make a free GitHub account and a new **public** repo, with **Add a README** ticked.
 2. In the launcher, open **Publish** and create your maker card.
@@ -30,6 +32,9 @@ When the launcher starts a game it sets these environment variables. If the host
 | `GRUDGE_PLAYERS` | `4` | How many people are in the party |
 
 A game can use the room as its lobby name or join code, so nobody has to type one. Treat all of them as text a player could have changed.
+
+## If your game uses Steam's test app (480)
+The launcher uses it too. While your game is running, the launcher stops sending and receiving Steam messages so the two don't get each other's, and the party is kept. Use your own lobby for your game.
 
 ## A game that already has its own update feed
 If it publishes a `latest.json` with `version`, `downloadUrl` and `sha256`, the owner can list it in `tools/catalog.json` with `"kind": "follow"`, and the launcher follows that feed.

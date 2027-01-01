@@ -10,6 +10,7 @@ signal launch(game_id: String, options: Dictionary)
 signal back_to_lobby()
 signal game_message(from_seat: int, type: String, data: Variant)
 signal seat_left(seat: int)
+signal chatted(line: Dictionary)   # {seat, name, text}; seat -1 is the launcher itself
 signal open_together(game_id: String, room: String)  # the host started an outside game
 
 const Enet = preload("res://core/transport_enet.gd")
@@ -37,6 +38,13 @@ var _seat_of := {}   # handle -> seat
 var _last := {}      # handle -> seconds since heard
 var _ping := 0.0
 var _hello := false
+var chat: Array = []
+var _spoke := {}     # seat -> times of their last few lines
+## Outside games often use the same Steam test app as the launcher. While one is running here,
+## the launcher goes quiet (no messages in or out) but stays in the Steam lobby, so the party survives.
+var away := false
+var _host_away := false
+var _away := {}      # handle -> true, for people whose launcher is quiet
 var _strikes := {}   # handle -> wrong codes; kicked people start at 99
 var _steam_on := false
 
@@ -134,6 +142,7 @@ func leave(why := "") -> void:
 	_seat_of.clear()
 	_last.clear()
 	_strikes.clear()
+	chat = []; _spoke.clear(); _away.clear(); away = false; _host_away = false
 	if was: party_closed.emit(why)
 
 # ---------------------------------------------------------------- host controls
@@ -152,6 +161,55 @@ func choose(id: String) -> void:
 	if not is_host: return
 	pick = id
 	_share_roster()
+
+# ---------------------------------------------------------------- chat
+func say(text: String) -> void:
+	text = text.strip_edges().left(240)
+	if text == "" or my_seat < 0: return
+	if is_host: _chat_line(0, text)
+	else: _to_host(["chat", text])
+
+func _chat_line(seat: int, text: String) -> void:
+	if seat >= 0:
+		var now := Time.get_ticks_msec() / 1000.0; var t: Array = _spoke.get(seat, []).filter(func(x): return now - x < 5.0)
+		if t.size() >= 6: return # one person can't flood everybody
+		t.append(now); _spoke[seat] = t
+	var line := {"seat": seat, "name": seat_info(seat).get("name", "") if seat >= 0 else "", "text": text.strip_edges().left(240)}
+	_keep(line); _everyone(["chat", line])
+
+func _keep(line: Dictionary) -> void:
+	chat.append(line)
+	if chat.size() > 80: chat.pop_front()
+	chatted.emit(line)
+
+# ---------------------------------------------------------------- outside games
+## What you're playing, for the party list. quiet: stop using Steam messages until it's over.
+func playing(name: String, quiet: bool) -> void:
+	if my_seat < 0 or mode == Mode.SOLO: return
+	quiet = quiet and mode == Mode.STEAM
+	if is_host:
+		seat_info(0)["playing"] = name; _share_roster()
+		if quiet: _everyone(["away", true])
+	else: _to_host(["playing", name, quiet])
+	if not quiet: return
+	await get_tree().create_timer(1.0).timeout # let those go out first
+	if _t == null: return
+	away = true; _t.quiet(true)
+	for h in _seat_of: _t.drop(h)
+	if not is_host: _t.drop(_t.host_handle())
+
+func back() -> void:
+	if my_seat < 0 or _t == null: away = false; return
+	if away: away = false; _t.quiet(false)
+	for h in _last: _last[h] = 0.0
+	if is_host:
+		seat_info(0)["playing"] = ""; _everyone(["away", false]); _share_roster()
+	else: _to_host(["playing", "", false])
+
+func anyone_away() -> bool: return not _away.is_empty() or _host_away
+
+func _to_host(msg: Array) -> void:
+	if _t: _raw(_t.host_handle(), msg, true)
 
 ## Tells everyone's launcher to offer this game now. They still press the button themselves.
 func open_outside(id: String) -> String:
@@ -233,12 +291,13 @@ func _everyone(msg: Array, reliable := true) -> void:
 	for h in _seat_of: _raw(h, msg, reliable)
 
 func _raw(handle: int, msg: Array, reliable: bool) -> void:
-	if _t: _t.send(handle, var_to_bytes(msg), reliable)
+	if _t and not away and not _away.has(handle) and not (_host_away and not is_host): _t.send(handle, var_to_bytes(msg), reliable)
 
 # ---------------------------------------------------------------- incoming
 func _process(dt: float) -> void:
 	if _steam_on: steam.run_callbacks()
 	if _t == null: return
+	if away: return
 	_t.poll()
 	if _t == null: return
 	_ping += dt
@@ -250,6 +309,7 @@ func _process(dt: float) -> void:
 	# A long hitch on this machine (loading) must not look like silence from the others.
 	var step := minf(dt, 0.25)
 	for h in _last.keys():
+		if _away.has(h) or _host_away: continue
 		_last[h] += step
 		if _last[h] > TIMEOUT:
 			if is_host: _on_left(h)
@@ -271,7 +331,7 @@ func _from_client(handle: int, msg: Array) -> void:
 			_raw(handle, ["no", "That code isn't valid any more. Ask the host for the current one."], true)
 			return
 		if str(msg[1].get("v")) != version:
-			_raw(handle, ["no", "You and the host are on different versions. Both of you should restart the game to update."], true)
+			_raw(handle, ["no", "You and the host are on different versions. Both of you should restart the launcher to update."], true)
 			return
 		if in_game:
 			_raw(handle, ["no", "They're in the middle of a match. Try again when it ends."], true)
@@ -288,7 +348,9 @@ func _from_client(handle: int, msg: Array) -> void:
 		_last[handle] = 0.0
 		roster.append({"seat": seat, "name": _clean(str(msg[1].get("name", ""))), "bot": false, "hammer": clampi(int(msg[1].get("hammer", 0)), 0, 99)})
 		_raw(handle, ["welcome", seat], true)
+		_raw(handle, ["chats", chat], true)
 		_share_roster()
+		_chat_line(-1, "%s joined" % seat_info(seat).name)
 		return
 	if not _seat_of.has(handle): return
 	_last[handle] = 0.0
@@ -297,6 +359,14 @@ func _from_client(handle: int, msg: Array) -> void:
 			if msg.size() == 3 and in_game: game_message.emit(_seat_of[handle], str(msg[1]), msg[2])
 		"hammer":
 			if msg.size() > 1 and msg[1] is int and not in_game: seat_info(_seat_of[handle])["hammer"] = clampi(msg[1], 0, 99); _share_roster()
+		"chat":
+			if msg.size() > 1 and msg[1] is String and msg[1].strip_edges() != "": _chat_line(_seat_of[handle], msg[1])
+		"playing":
+			if msg.size() > 2 and not in_game:
+				var was := _away.has(handle); _away.erase(handle)
+				if msg[2] is bool and msg[2]: _away[handle] = true; _t.drop(handle)
+				elif was: _raw(handle, ["chats", chat], true)
+				seat_info(_seat_of[handle])["playing"] = str(msg[1]).left(40); _share_roster()
 		"bye": _on_left(handle)
 
 func _clean(n: String) -> String:
@@ -312,6 +382,11 @@ func _clean(n: String) -> String:
 func _from_host(msg: Array) -> void:
 	_last["join"] = 0.0
 	match msg[0]:
+		"away": _host_away = msg.size() > 1 and msg[1] == true
+		"chat":
+			if msg.size() > 1 and msg[1] is Dictionary: _keep(msg[1])
+		"chats":
+			if msg.size() > 1 and msg[1] is Array: chat = msg[1]; chatted.emit({})
 		"welcome":
 			_hello = false
 			my_seat = msg[1]
@@ -340,8 +415,9 @@ func _on_left(handle: int, kicked := false) -> void:
 		return
 	if not _seat_of.has(handle): return
 	var seat: int = _seat_of[handle]
+	var who: String = seat_info(seat).get("name", "")
 	_seat_of.erase(handle)
-	_last.erase(handle)
+	_last.erase(handle); _away.erase(handle)
 	# After a kick, leave the line open a moment so the goodbye arrives.
 	if kicked:
 		var t := _t
@@ -354,6 +430,7 @@ func _on_left(handle: int, kicked := false) -> void:
 	else:
 		roster = roster.filter(func(r): return r.seat != seat)
 		_share_roster()
+		_chat_line(-1, "%s left" % who)
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST: leave("")

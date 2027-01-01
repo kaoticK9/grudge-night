@@ -4,6 +4,7 @@ const Registry = preload("res://games/registry.gd")
 const Locker = preload("res://core/locker.gd")
 const Library = preload("res://core/library.gd")
 var library: Node
+var friends: Node
 const FILE := "user://settings.cfg"
 var player_name := ""
 var look_speed := 1.0
@@ -12,6 +13,7 @@ var fullscreen := false
 var minutes := 2.5
 var mods := "vote"
 var map := "mix"
+var recent: Array = []   # game ids, newest first
 var game: Node = null
 var args := {}
 
@@ -29,14 +31,19 @@ func _ready() -> void:
 		minutes = c.get_value("me", "minutes", 2.5)
 		mods = c.get_value("me", "mods", "vote")
 		map = c.get_value("me", "map", "mix")
+		recent = c.get_value("me", "recent", [])
 	if args.has("name"): player_name = args.name
 	Locker.load_all(); Net.my_hammer = Locker.chosen
 	library = Library.new(); add_child(library)
+	friends = preload("res://core/friends.gd").new(); add_child(friends)
 	apply()
 	if args.has("shots"): _shoot()
 	Net.launch.connect(_launch)
 	Net.back_to_lobby.connect(_back)
 	Net.party_closed.connect(func(_w): _back())
+
+func played(id: String) -> void:
+	recent.erase(id); recent.push_front(id); recent = recent.slice(0, 12); save()
 
 func apply() -> void:
 	AudioServer.set_bus_volume_db(0, linear_to_db(maxf(0.001, volume)))
@@ -54,13 +61,14 @@ func record(d: Dictionary, hud: Node) -> void:
 func save() -> void:
 	apply()
 	var c := ConfigFile.new()
-	for k in [["name", player_name], ["look", look_speed], ["volume", volume], ["fullscreen", fullscreen], ["minutes", minutes], ["mods", mods], ["map", map]]: c.set_value("me", k[0], k[1])
+	for k in [["name", player_name], ["look", look_speed], ["volume", volume], ["fullscreen", fullscreen], ["minutes", minutes], ["mods", mods], ["map", map], ["recent", recent]]: c.set_value("me", k[0], k[1])
 	c.save(FILE)
 
 func _launch(id: String, options: Dictionary) -> void:
 	_back()
 	var g := Registry.find(id)
 	if g.is_empty() or g.script == "": return
+	played(id)
 	game = load(g.script).new()
 	get_tree().current_scene.visible = false
 	get_tree().root.add_child(game)

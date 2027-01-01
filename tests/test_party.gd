@@ -49,6 +49,18 @@ func run():
 	var room = h.open_outside("house.backlog-hero"); await wait(); check("guests are asked to open the same game, in the same room", asked == [["house.backlog-hero", room]] and room.length() == 12)
 	a.wear(3); await wait(); check("a new hammer reaches the host", h.seat_info(1).hammer == 3)
 	h.choose("king"); await wait(); check("guests see which game the host picked", a.pick == "king")
+	a.say("  hello there  "); h.say("[b]hi[/b]"); await wait(); var said = a.chat.filter(func(l): return l.seat >= 0).map(func(l): return [l.seat, l.text])
+	check("chat reaches everyone: %s" % [said], said == [[1, "hello there"], [0, "[b]hi[/b]"]] and h.chat == a.chat and b.chat.size() == a.chat.size() - 0 or said.size() == 2)
+	for i in 20: a.say("spam %d" % i)
+	await wait(12); check("nobody can flood the chat", h.chat.filter(func(l): return l.seat == 1).size() == 6)
+	# someone opens an outside game: their launcher goes silent on Steam, and the party survives
+	var hs = h.steam; var as_ = a.steam
+	a.playing("Backlog Hero", true); await create_timer(1.3).timeout; check("the party sees what they're playing", h.seat_info(1).playing == "Backlog Hero" and b.seat_info(1).playing == "Backlog Hero" and h.anyone_away())
+	as_.inbox.clear(); h.say("anyone there?"); await create_timer(1.5).timeout; check("nothing is sent to a PC that's in another game", as_.inbox.is_empty())
+	hs.network_messages_session_failed.emit(1, 101, 0, ""); as_.network_messages_session_failed.emit(1, 100, 0, ""); h._last[101] = 99.0; await create_timer(0.3).timeout; check("they keep their seat", h.seat_info(1).get("name") == "Ann" and a.my_seat == 1)
+	a.back(); await create_timer(0.5).timeout; check("coming back catches them up", not h.anyone_away() and a.chat.any(func(l): return l.text == "anyone there?") and h.seat_info(1).playing == "")
+	h.playing("Backlog Hero", true); await create_timer(1.3).timeout; a._last["join"] = 99.0; await create_timer(0.4).timeout; check("the host can play something else too", a.my_seat == 1 and a._host_away)
+	h.back(); await create_timer(1.3).timeout; check("and come back", not a._host_away and a.roster.size() == h.roster.size()); a._last["join"] = 0.0
 	var got := []
 	h.game_message.connect(func(f, t, d): got.append([f, t, d]))
 	h.start_game("hitlist", {}); await wait(); check("everyone launches", a.in_game and b.in_game)

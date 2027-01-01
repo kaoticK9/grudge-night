@@ -46,6 +46,11 @@ static func feed() -> Dictionary:
 	var d := Lib._json(FileAccess.get_file_as_string(DIR + "feed.json")) if FileAccess.file_exists(DIR + "feed.json") else {}
 	return d if d.has("games") else {"seq": 0, "games": []}
 
+## Starts from whatever is live, in case you last published from another PC or with the command-line tool.
+static func use_live(text: String) -> void:
+	var k := key(); var live := Sign.open(text, k.save_to_string(true), "feed") if k else {}
+	if live.has("games") and int(live.get("seq", 0)) > int(feed().seq): Lib._write(DIR + "feed.json", JSON.stringify(live))
+
 ## Programs in a folder, most likely one first.
 static func programs(folder: String) -> Array:
 	var out := []; _walk(folder, "", func(rel, size): if rel.get_extension().to_lower() == "exe": out.append([rel, size]))
@@ -75,7 +80,7 @@ static func pack(m: Dictionary, box: Dictionary) -> void:
 	if id == "" or ver == "": box.why = "Give the game a name and a version."; return
 	var out := DIR + "upload/" + tag + "/"; DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
 	var from := "https://github.com/%s/releases/download/%s/" % [p.repo, tag]
-	var g := {"id": id, "name": str(m.name).left(40), "line": str(m.line).left(200), "version": str(m.version).left(24), "kind": m.kind, "players": str(m.get("players", "")).left(12)}
+	var g := {"id": id, "name": str(m.name).left(40), "line": str(m.line).left(200), "version": str(m.version).left(24), "kind": m.kind, "players": str(m.get("players", "")).left(12), "notes": str(m.get("notes", "")).left(1200), "date": Time.get_date_string_from_system()}
 	var files := ["games.json"]
 	if m.kind == "app":
 		var list := []; _walk(m.folder, "", func(rel, size): list.append([rel, size]))

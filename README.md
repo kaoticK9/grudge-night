@@ -1,10 +1,10 @@
-# Grudge Night
+# KFLauncher
 
-A launcher for games made by us and our friends. Little games for four people who are about to stop being friends, online through Steam, plus any other game somebody wants to add.
+One home for the games we make and the ones on your Steam account. Click an icon, launch, done. (KFLauncher is a placeholder name.)
 
 ![The launcher](docs/launcher.jpg)
 
-**[Download the latest version](https://github.com/kaoticK9/grudge-night/raw/download/GrudgeNight-Windows.zip)**, unzip the whole folder, open Steam and run `GrudgeNight.exe`. After that the game updates itself.
+**[Download the latest version](https://github.com/kaoticK9/grudge-night/raw/download/KFLauncher-Windows.zip)**, unzip the whole folder, open Steam and run `KFLauncher.exe`. After that it updates itself.
 
 ![A player hiding as a plant](docs/props.jpg)
 
@@ -26,6 +26,8 @@ One person hosts and shares the invite code. Everyone else pastes it in. Empty s
 Windows may warn about an unknown app because the game isn't code-signed. Steam will show you as playing "Spacewar", its test app.
 
 ## Add your own game
+Working with an AI assistant? Point it at [AGENTS.md](AGENTS.md) and it can publish for you.
+
 See [docs/CONNECT-A-GAME.md](docs/CONNECT-A-GAME.md). Windows games from any engine work, and so do web games.
 
 ## For developers

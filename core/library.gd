@@ -5,6 +5,7 @@ extends Node
 ## Each maker has a games.json signed with THEIR key, listing their games and the exact checksum
 ## of every download. Nothing is installed unless both check out.
 signal changed()
+signal closed(id: String) # an outside game was shut
 
 const Sign = preload("res://core/signing.gd")
 const HOME_REPO := "kaoticK9/grudge-night"
@@ -19,13 +20,16 @@ var busy := {}               # id -> {what, part} while installing
 var errors := {}             # id -> message
 var running := {}            # id -> pid
 var offline := false
+var steam_games: Array = []
+var news: Array = []         # {title, text, date, game}
+var _icons := {}
 var _art := {}
 var _check := 0.0
 
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE + "art"))
 	installed = _json(FileAccess.get_file_as_string(root().path_join("installed.json"))) if FileAccess.file_exists(root().path_join("installed.json")) else {}
-	refresh()
+	refresh(); read_steam()
 
 static func base_url() -> String:
 	var test := OS.get_environment("GRUDGE_LIBRARY") # tests only: a server on this same PC
@@ -42,6 +46,8 @@ static func root() -> String:
 
 func find(id: String) -> Dictionary:
 	for g in games:
+		if g.id == id: return g
+	for g in steam_games:
 		if g.id == id: return g
 	return {}
 
@@ -61,12 +67,27 @@ func refresh() -> void:
 		games = list; changed.emit()
 	for g in games.duplicate():
 		if g.kind == "follow": await _follow(g)
-	changed.emit()
+	_make_news(); changed.emit()
+
+func _make_news() -> void:
+	news = []
+	for n in catalog.get("news", []): if n is Dictionary: news.append({"title": str(n.get("title", "")).left(90), "text": str(n.get("text", "")).left(1200), "date": str(n.get("date", "")).left(10), "game": str(n.get("game", "")).left(60)})
+	for g in games:
+		if g.version != "" and g.date != "": news.append({"title": "%s %s" % [g.name, g.version], "text": g.notes if g.notes != "" else "A new version is out.", "date": g.date, "game": g.id})
+	news.sort_custom(func(a, b): return a.date > b.date)
+
+# ---------------------------------------------------------------- your Steam games
+const SteamLib = preload("res://core/steam_library.gd")
+func read_steam() -> void:
+	var box := {"list": []}
+	var job := WorkerThreadPool.add_task(func(): box.list = SteamLib.read())
+	while not WorkerThreadPool.is_task_completed(job): await get_tree().create_timer(0.1).timeout
+	WorkerThreadPool.wait_for_task_completion(job); steam_games = box.list; changed.emit()
 
 func _add(list: Array, raw: Variant, slug: String, maker: String) -> void:
 	if not raw is Dictionary: return
 	var g := {"id": slug + "." + clean_id(str(raw.get("id", ""))), "maker": maker, "outside": true}
-	for k in ["name", "line", "kind", "version", "url", "sha256", "exe", "art", "follow", "version_file", "players"]: g[k] = str(raw.get(k, "")).left(600)
+	for k in ["name", "line", "kind", "version", "url", "sha256", "exe", "art", "follow", "version_file", "players", "notes", "date", "icon"]: g[k] = str(raw.get(k, "")).left(1200)
 	g.size = int(raw.get("size", 0))
 	if g.name == "" or not g.kind in ["app", "web", "follow"]: return
 	if g.kind == "web" and not good_url(g.url): return
@@ -81,6 +102,7 @@ func _follow(g: Dictionary) -> void:
 	var j := _json(got.get_string_from_utf8())
 	if j.has("version") and j.has("downloadUrl"): _write(keep, JSON.stringify(j))
 	elif FileAccess.file_exists(keep): j = _json(FileAccess.get_file_as_string(keep))
+	g.date = str(j.get("publishedAt", "")).left(10); g.notes = str(j.get("notes", g.notes)).left(1200)
 	g.version = str(j.get("version", "")); g.url = str(j.get("downloadUrl", "")); g.sha256 = str(j.get("sha256", "")).to_lower()
 	if not good_url(g.url) or g.sha256.length() != 64: g.version = ""
 
@@ -97,7 +119,7 @@ func _signed(url: String, keep: String, key: String, what: String) -> Dictionary
 func state(g: Dictionary) -> String:
 	if busy.has(g.id): return "busy"
 	if is_running(g.id): return "running"
-	if g.kind == "web": return "play"
+	if g.kind in ["web", "steam", "built"]: return "play"
 	if not installed.has(g.id): return "install" if g.version != "" else "unavailable"
 	return "update" if g.version != "" and have_version(g) != g.version else "play"
 
@@ -178,6 +200,8 @@ func uninstall(id: String) -> void:
 func play(g: Dictionary, room := "") -> String:
 	if g.kind == "web":
 		OS.shell_open(g.url); return ""
+	if g.kind == "steam":
+		OS.shell_open("steam://rungameid/%d" % g.appid); return ""
 	if is_running(g.id): return ""
 	var exe := safe_path(str(installed.get(g.id, {}).get("exe", g.exe)))
 	var dir := folder(g.id); var full := dir.path_join("app").path_join(exe)
@@ -203,7 +227,8 @@ func _process(dt: float) -> void:
 	if _check < 1.0: return
 	_check = 0.0
 	for id in running.keys():
-		if not OS.is_process_running(running[id]): running.erase(id); changed.emit()
+		if not OS.is_process_running(running[id]):
+			running.erase(id); closed.emit(id); changed.emit()
 
 # ---------------------------------------------------------------- covers
 func art(g: Dictionary, done: Callable) -> void:
@@ -222,6 +247,48 @@ func art(g: Dictionary, done: Callable) -> void:
 		if im.get_width() > 1600: im.resize(1600, 1600 * im.get_height() / im.get_width())
 		_art[url] = ImageTexture.create_from_image(im)
 	if done.is_valid(): done.call(_art[url])
+
+## A square, round-cornered icon for any game.
+func icon(g: Dictionary, done: Callable) -> void:
+	if _icons.has(g.id): done.call(_icons[g.id]); return
+	var src: Image = null
+	if g.kind == "steam": src = await _steam_art(g)
+	else:
+		var box := []; var h := {"art": g.get("icon", "") if g.get("icon", "") != "" else g.get("art", "")}
+		await art(h, func(t): box.append(t))
+		if not box.is_empty(): src = box[0].get_image()
+	if src == null: return
+	_icons[g.id] = ImageTexture.create_from_image(_square(src))
+	if done.is_valid(): done.call(_icons[g.id])
+
+static func _square(im: Image) -> Image:
+	im = im.duplicate()
+	if im.is_compressed(): im.decompress()
+	im.clear_mipmaps(); im.convert(Image.FORMAT_RGBA8)
+	var s := mini(im.get_width(), im.get_height()); var tall := im.get_height() > im.get_width()
+	im = im.get_region(Rect2i((im.get_width() - s) / 2, int((im.get_height() - s) * (0.25 if tall else 0.5)), s, s)); im.resize(288, 288, Image.INTERPOLATE_LANCZOS)
+	var r := 40
+	for x in r:
+		for y in r:
+			var a := clampf(r + 0.5 - Vector2(r - x - 0.5, r - y - 0.5).length(), 0.0, 1.0)
+			if a < 1.0:
+				for q in [[x, y], [287 - x, y], [x, 287 - y], [287 - x, 287 - y]]: var c := im.get_pixel(q[0], q[1]); c.a *= a; im.set_pixel(q[0], q[1], c)
+	im.generate_mipmaps()
+	return im
+
+func _steam_art(g: Dictionary) -> Image:
+	if g.get("file", "") != "":
+		var im := _picture(FileAccess.get_file_as_bytes(g.file))
+		if im: return im
+	var keep := CACHE + "art/steam-%d.jpg" % g.appid
+	if not FileAccess.file_exists(keep):
+		for n in ["library_600x900.jpg", "header.jpg"]:
+			var got := await _get_url("https://cdn.cloudflare.steamstatic.com/steam/apps/%d/%s" % [g.appid, n], MAX_ART)
+			if _picture(got) != null:
+				var f := FileAccess.open(keep, FileAccess.WRITE)
+				if f: f.store_buffer(got); f.close()
+				break
+	return _picture(FileAccess.get_file_as_bytes(keep)) if FileAccess.file_exists(keep) else null
 
 static func _picture(b: PackedByteArray) -> Image:
 	if b.size() < 12: return null

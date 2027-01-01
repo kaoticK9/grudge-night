@@ -17,8 +17,8 @@ static func head() -> Font:
 static func body(bold := false) -> Font:
 	if _body == null:
 		var f: Font = load("res://ui/fonts/archivo.woff2")
-		var a := FontVariation.new(); a.base_font = f; a.variation_opentype = {"wght": 500}
-		var b := FontVariation.new(); b.base_font = f; b.variation_opentype = {"wght": 750}
+		var a := FontVariation.new(); a.base_font = f; a.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 500}
+		var b := FontVariation.new(); b.base_font = f; b.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): 750}
 		_body = a; _bold = b
 	return _bold if bold else _body
 

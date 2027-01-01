@@ -1,11 +1,11 @@
 extends VBoxContainer
 ## Add or update your own games. Also where the launcher's owner approves other makers.
-const Kit = preload("res://ui/kit.gd")
+const Kit = preload("res://launcher/skin.gd")
 const Pub = preload("res://core/publisher.gd")
 const Lib = preload("res://core/library.gd")
 var _tab := "game"
 var _body := Kit.col(12)
-var _m := {"name": "", "line": "", "version": "1.0", "kind": "app", "folder": "", "exe": "", "url": "", "players": "", "cover": ""}
+var _m := {"name": "", "line": "", "version": "1.0", "kind": "app", "folder": "", "exe": "", "url": "", "players": "", "cover": "", "notes": ""}
 var _exes: Array = []
 var _box := {}
 var _bar: ProgressBar
@@ -16,7 +16,7 @@ var _catalog_out := ""
 
 func _ready() -> void:
 	add_theme_constant_override("separation", 14)
-	add_child(Kit.label("Publish", 44, Kit.CREAM, true))
+	add_child(Kit.label("Publish", 36, Kit.CREAM, true))
 	var t := Kit.row(8); add_child(t)
 	for q in [["game", "My games"], ["maker", "My maker card"], ["owner", "Approve makers"]]: t.add_child(Kit.button(q[1], func(): _tab = q[0]; _why = ""; _draw_tab(), false, 18))
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(sc)
@@ -82,7 +82,7 @@ func _games() -> void:
 			for e in _exes.slice(0, 20): o.add_item(e)
 			o.selected = maxi(0, _exes.find(_m.exe)); o.item_selected.connect(func(i): _m.exe = _exes[i])
 	else: _ask("Web address", "url", "https://")
-	_ask("Version", "version", "1.0", 24); _ask("Players (optional)", "players", "1-4", 12)
+	_ask("Version", "version", "1.0", 24); _ask("What's new in this version?", "notes", "Shown on the news page", 600); _ask("Players (optional)", "players", "1-4", 12)
 	var cr := Kit.row(10); _body.add_child(cr); cr.add_child(Kit.button("Choose cover picture", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.png,*.jpg,*.jpeg,*.webp;Pictures"], func(f): _m.cover = f; _draw_tab()), false, 18)); cr.add_child(Kit.label(_m.cover.get_file() if _m.cover != "" else "Wide pictures look best, like 1280x720", 17, Kit.DIM))
 	var b := Kit.button("Pack it up", _pack, true, 26); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
 	_bar = ProgressBar.new(); _bar.max_value = 1; _bar.step = 0.001; _bar.visible = false; _bar.custom_minimum_size.y = 18; _body.add_child(_bar)
@@ -100,6 +100,7 @@ func _pack() -> void:
 	elif _m.kind == "web" and not Lib.good_url(_m.url): _why = "The web address needs to start with https://"
 	if _why != "": _draw_tab(); return
 	_box = {"part": 0.0, "why": "", "done": false}; _bar.visible = true
+	Pub.use_live((await App.library._get_url(Pub.feed_url(Pub.profile().repo))).get_string_from_utf8())
 	var job := WorkerThreadPool.add_task(Pub.pack.bind(_m.duplicate(), _box))
 	while not WorkerThreadPool.is_task_completed(job):
 		if _bar and is_instance_valid(_bar): _bar.value = _box.part

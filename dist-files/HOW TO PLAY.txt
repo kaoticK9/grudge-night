@@ -1,11 +1,15 @@
-GRUDGE NIGHT
+KFLAUNCHER
 
 START
 1. Unzip the whole folder. Keep all the files together.
 2. Open Steam and sign in.
-3. Run GrudgeNight.exe. Windows may warn about an unknown app because the
+3. Run KFLauncher.exe. Windows may warn about an unknown app because the
    game isn't code-signed. Choose More info, then Run anyway, only if this zip
    came from someone you trust.
+
+HOME
+Click any icon to open it, then press Launch. Your installed Steam games are
+there too.
 
 PLAY TOGETHER
 - One person: Host a party, then Copy the invite code and send it to friends.
@@ -32,7 +36,7 @@ Every so often you get a private errand, like dancing by the stage or waving at
 your target. Each one pays 75. Watch for people doing odd things.
 
 HAMMERS
-Your locker in the launcher has eight. Unlock them by playing.
+Open Hitlist or King Thief and press Hammers. Unlock them by playing.
 
 GADGETS (walk over a present, press E to use it)
 Boombox: everyone in the crowd nearby dances. Press 2 or stick out.
@@ -58,7 +62,7 @@ CONTROLS
 WASD walk | Shift run | Mouse look | Left click bonk | Right click stun
 E use gadget | Q hide as an object (Actual Props) | 1 wave | 2 dance | Esc menu
 
-KING THIEF (the host clicks it in the lobby)
+KING THIEF
 - Only the person wearing the crown scores: 10 points a second.
 - Swing your hammer to knock the crown off them (25 points), then grab it.
 - The king can't swing. Run, jump and hide on high ground.
@@ -69,9 +73,10 @@ KING THIEF (the host clicks it in the lobby)
 WASD run | Space jump | Mouse look | Left click swing | E or right click use item
 
 OTHER GAMES
-Games made by friends show up in the launcher too. Press Install, then Play.
+Games made by friends show up on the home page. Press Install, then Launch.
 They're separate programs, so only install ones from people you trust.
-If the host opens one, everyone in the party is asked to join in.
+If the host launches one, everyone in the party is asked to launch it too.
+Your party waits for you while you play, but chat pauses until you come back.
 
 PUBLISHING YOUR OWN GAME
 Publish > My games walks you through it. You need a free GitHub account, and

@@ -57,3 +57,15 @@ func sendMessageToUser(to: int, data: PackedByteArray, _flags: int, _ch: int) ->
 func receiveMessagesOnChannel(_c: int, n: int) -> Array:
 	var o = inbox.slice(0, n); inbox = inbox.slice(n); return o
 func getPersonaName() -> String: return "Riley"
+signal avatar_loaded(id: int, size: int, data: Array)
+const PEOPLE := [["Moth", 1, 480], ["Gravy", 1, 440], ["Biscuit", 1, 0], ["Sock Wizard", 3, 0], ["Pepper", 1, 0]]
+func getFriendCount(_f: int) -> int: return PEOPLE.size()
+func getFriendByIndex(i: int, _f: int) -> int: return 900 + i
+func getFriendPersonaState(i: int) -> int: return PEOPLE[i - 900][1]
+func getFriendPersonaName(i: int) -> String: return PEOPLE[i - 900][0]
+func getFriendGamePlayed(i: int) -> Dictionary: return {"id": PEOPLE[i - 900][2]} if PEOPLE[i - 900][2] else {}
+func getPlayerAvatar(_s: int, i: int) -> void:
+	if i % 2: return
+	var d := []
+	for p in 64 * 64: d.append_array([60 + (i * 37) % 180, 90 + (p % 64), 160, 255])
+	avatar_loaded.emit.call_deferred(i, 64, d)

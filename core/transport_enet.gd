@@ -58,3 +58,4 @@ func close() -> void:
 	if peer.host != null: peer.host.flush()
 	peer.close()
 func set_open(_open: bool) -> void: pass
+func quiet(_on: bool) -> void: pass

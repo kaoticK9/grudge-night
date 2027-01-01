@@ -83,13 +83,19 @@ func _member(id: int) -> bool:
 	return false
 
 func _on_request(who: int) -> void:
-	if closed or lobby == 0: return
+	if closed or _quiet or lobby == 0: return
 	if (is_host and _member(who)) or (not is_host and who == owner_id):
 		steam.acceptSessionWithUser(who)
 	elif is_host: _knocking[who] = true
 
+## While quiet, a broken message session means nothing: only leaving the lobby counts.
+var _quiet := false
+var _calm_until := 0
+func quiet(on: bool) -> void:
+	_quiet = on; _calm_until = Time.get_ticks_msec() + 8000
+
 func _on_session_failed(_reason: int, who: int, _state: int, _msg: String) -> void:
-	if closed: return
+	if closed or _quiet or Time.get_ticks_msec() < _calm_until or dropped.has(who): return
 	if is_host or who == owner_id: left.emit(who)
 
 func poll() -> void:
@@ -109,10 +115,12 @@ func send(handle: int, bytes: PackedByteArray, reliable: bool) -> void:
 	raw.resize(8)
 	raw.encode_s64(0, me)
 	raw.append_array(bytes)
+	dropped.erase(handle)
 	steam.sendMessageToUser(handle, raw, (SEND_RELIABLE if reliable else SEND_UNRELIABLE) | AUTO_RESTART, CHANNEL)
 
 func host_handle() -> int: return owner_id
-func drop(handle: int) -> void: steam.closeSessionWithUser(handle)
+var dropped := {} # sessions we closed ourselves
+func drop(handle: int) -> void: dropped[handle] = true; steam.closeSessionWithUser(handle)
 func code() -> String: return Code.make(lobby, secret)
 func new_code() -> void: secret = Code.new_secret()
 func set_open(open: bool) -> void:
