@@ -1,8 +1,8 @@
 {
-  "build": 8,
+  "build": 9,
   "engine": "4.6.3",
-  "file": "game-8.pck",
-  "notes": "GETOUT is here, and updates now install themselves when you open the launcher.",
-  "sha256": "aef4e40e742aa9089db8fe3054fb0cfc430db0f526ffc9dc600759d960b47222",
-  "sig": "nI+kwY+hPu4/YD4uFcXdCqVps49GvPZLGCBq7y64pdFRw7vIsGoJ5jxvAc2aIso8hp3T5DzKC27gekmGX2kxs09CxkukM08TJ+KGQPmaSRxDFdoELHFPrHmSfCLJLnJZysxMSdaE1gF7mggFJUT0dkpQfaKlZWALN98b0vp1sf4rz9stCDJokuGr4mKareSx09dLIuX6NK6OrDKC/NuD+reOL+286WZYW05oqRxQJtmcpCK6UAmeTnRgdBkSeFMDvB4DQqkMCKJUXObrxLSCXFAVmdgpdww9kyBHJeEOMKlndC/0XyFBAd66iNoqwrJpVvPcXUFYzzb8hWSteuQikOi8XReMx2qfK9R4jeAQhnBigCJ+dKZcgv6wy5CCcor74VSGpHErHowZOlB3ERDWwEiLmMM2xGM0VX++ufEzUIZOnhW7UVcn7hHupY4GWErEB+JnGQ0RVrxffS21Y1k3NSruqM/o+WdiRIgt4Vc1/m8jdMq/tXlBCcI6FzGujFva"
+  "file": "game-9.pck",
+  "notes": "Change a game's picture, and delete games from the list.",
+  "sha256": "62540c5d17b61fe2a3bfcbcbe8730a8acac7c02a8399f4cafe0a6d46ecf6bfb9",
+  "sig": "BCAr8pNSCV1lWYOFmBTGI95zdvRALT4wEsSiOHjUHDPCeMEvVipN1F6/GgZgjzd4K9smBTkhbuZsoWkrrnCLIu5WQwMPWK/D1hXPO5h8HYPSjWXAlpLwMWRKhV55h+0DYolUl3lsb+Pj+o9T+OtOqVMgZBDwFWphdhO645P1DejyX5jVa//IaiJh5e/UjI0b7CzF5wwonYh5/vPtqHJzndO3YPJe3HSTjoT05EK8T/s5y/fAxcGcvgXqo/C4X94bvAR3N6WiFco6Uej0niaZ7KWCSxHoshLQD25EJdfDnK1lHByEDXwl6AM+d9Ta28QPW9d5pPlGdAt1gSTfD73nnKvJaNM7XZu9ekbRGBdlD13MNCumQmpiNC9N+aPD4LAqYQKh5voX0YkTiiZYvgTx/svB/fkDepmZW40TFDFTanKlijI6RhmNxH+nBcaznyut5FvLSrh6RQepXVNx9OKHpL94gCKIQWp7PSFdgaMoMQJmbvYAqjj0LCMOX3esjtRt"
 }
