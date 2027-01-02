@@ -67,11 +67,16 @@ func refresh() -> void:
 	for m in makers:
 		var slug := clean_id(str(m.get("name", "")))
 		if slug == "" or not good_url(str(m.get("feed", ""))): continue
-		var f := await _signed(str(m.feed), CACHE + "feed-%s.json" % slug, str(m.get("key", "")), "feed", false)
+		var keep := CACHE + "feed-%s.json" % slug
+		# a release, or a branch for AIs that can push files but not make releases. Whichever list is newer wins.
+		for at in feeds_of(m): await _signed(at, keep, str(m.get("key", "")), "feed", false)
+		var f := Sign.open(FileAccess.get_file_as_string(keep), str(m.get("key", "")), "feed") if FileAccess.file_exists(keep) else {}
 		for g in f.get("games", []): _add(list, g, slug, str(m.name))
 		if first: games = list.duplicate(); changed.emit()
 	for g in list:
 		if g.kind == "follow": await _follow(g)
+	# a game the owner listed for someone gives way once they publish it themselves
+	list = list.filter(func(g): return not (g.id.begins_with("house.") and list.any(func(o): return o.id == clean_id(g.maker) + "." + g.id.trim_prefix("house."))))
 	games = list # swapped in one go, so nothing blinks out while you're looking at it
 	_make_news(); _refreshing = false; changed.emit()
 
@@ -111,6 +116,11 @@ func _follow(g: Dictionary) -> void:
 	g.date = str(j.get("publishedAt", "")).left(10); g.notes = str(j.get("notes", g.notes)).left(1200)
 	g.version = str(j.get("version", "")); g.url = str(j.get("downloadUrl", "")); g.sha256 = str(j.get("sha256", "")).to_lower()
 	if not good_url(g.url) or g.sha256.length() != 64: g.version = ""
+
+static func feeds_of(m: Dictionary) -> Array:
+	var r := str(m.get("repo", "")); var out := [str(m.feed)]
+	if RegEx.create_from_string("^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$").search(r) and str(m.feed).begins_with("https://github.com/"): out.append("https://raw.githubusercontent.com/%s/kflauncher/games.json" % r)
+	return out
 
 func _signed(url: String, keep: String, key: String, what: String, main := true) -> Dictionary:
 	var got := (await _get_url(url)).get_string_from_utf8()
@@ -168,7 +178,8 @@ func _install(g: Dictionary) -> String:
 	var box := {"ok": false, "why": "", "part": 0.0, "size": 0}
 	var job := WorkerThreadPool.add_task(func():
 		if FileAccess.get_sha256(zip).to_lower() != g.sha256.to_lower(): box.why = "The file didn't match what its maker published, so it wasn't installed."; return
-		_unpack(zip, app, box))
+		if g.url.get_extension().to_lower() == "exe": _place(zip, app.path_join(safe_path(g.exe)), box)
+		else: _unpack(zip, app, box))
 	while not WorkerThreadPool.is_task_completed(job):
 		await get_tree().create_timer(0.1).timeout
 		busy[g.id] = {"what": "Unpacking" if box.part > 0 else "Checking", "part": box.part}
@@ -179,6 +190,11 @@ func _install(g: Dictionary) -> String:
 	installed[g.id] = {"version": g.version, "exe": g.exe, "size": box.size, "name": g.name}
 	_write(root().path_join("installed.json"), JSON.stringify(installed, "  "))
 	return ""
+
+## A game that is just one .exe.
+static func _place(from: String, to: String, box: Dictionary) -> void:
+	DirAccess.make_dir_recursive_absolute(to.get_base_dir()); box.size = FileAccess.open(from, FileAccess.READ).get_length()
+	if DirAccess.copy_absolute(from, to) != OK: box.why = "Couldn't write %s. Close the game if it's still running." % to.get_file()
 
 ## Unpacks over the old version, so save files a game keeps beside itself survive an update.
 static func _unpack(zip: String, to: String, box: Dictionary) -> void:

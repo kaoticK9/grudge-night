@@ -11,6 +11,8 @@ Use `tools/kf_publish.py`. It needs Python, `pip install cryptography`, and the 
 2. Once: give the person the maker card it prints, to send to the launcher's owner.
 3. Every version: build the game for Windows, check it starts, then run
    `python tools/kf_publish.py publish --name "..." --version 1.1 --folder <built game> --exe Game.exe --line "..." --notes "What changed" --cover cover.png --upload`
+   **If you can push to the repo but can't create releases** (Claude Code on the web can't), use `--push` instead of `--upload`.
+   Committing the game to the repo yourself does nothing: the launcher only reads the signed `games.json` this tool makes.
    For a web game use `--url https://...` instead of `--folder` and `--exe`.
 
 Ask the person before you publish: it goes out to everyone's PCs. Publish the built game, not its source. Raise the version every time. Any engine is fine (Stride, Unity, Godot, Unreal and so on). `docs/CONNECT-A-GAME.md` has the details, including how a game can read the party's room code.

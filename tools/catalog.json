@@ -3,6 +3,16 @@
  "news": [
   {
    "date": "2027-01-01",
+   "title": "GETOUT is here",
+   "text": "Fewer's survival horror roguelike, for 1 to 5 players. It's a closed beta, so ask Fewer for a key."
+  },
+  {
+   "date": "2027-01-01",
+   "title": "Updates install themselves",
+   "text": "When there's a new version, the launcher restarts into it right after you open it. It also looks for updates while it's open."
+  },
+  {
+   "date": "2027-01-01",
    "title": "Drop your games in",
    "text": "Drag a game onto the launcher, press Upload, and it shows up on everyone's home page. Drop a new build the same way to update it."
   },
@@ -37,6 +47,22 @@
    "size": 274117902,
    "icon": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/rpg-dump-icon.png",
    "art": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/rpg-dump.jpg"
+  },
+  {
+   "id": "getout",
+   "name": "GETOUT",
+   "maker": "Fewer",
+   "line": "A survival horror roguelike in a dead mall. Closed beta: you need a beta key from Fewer.",
+   "kind": "app",
+   "version": "1.5.0",
+   "players": "1-5",
+   "exe": "GETOUT.exe",
+   "url": "https://raw.githubusercontent.com/Fewer702/GETOUT-releases/a9253b94bb633f5736f97e8895765adcc617a973/GETOUT.exe",
+   "sha256": "5e04bf057b05d20f8376626f696ba51b9b6dc045fd7b366d249eae0cb1c7b976",
+   "size": 7806976,
+   "date": "2027-01-01",
+   "notes": "The first start downloads about 1.3 GB and needs 4 GB free. After that it updates itself.",
+   "icon": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/getout-icon.png"
   }
  ]
 }

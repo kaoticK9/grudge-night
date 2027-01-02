@@ -333,7 +333,34 @@ func _shut_banner() -> void:
 	if _banner: _banner.queue_free()
 	_banner = null
 
-func _process(_dt: float) -> void:
+## Updates put themselves on. Just after opening, the launcher restarts into the new version by itself.
+## Later on it only shows the button, so it never closes on someone who's in the middle of something.
+const AUTO_SECONDS := 90.0
+const CHECK_EVERY := 600.0
+const AUTO_FILE := "user://update/auto_restarted"
+var _up := 0.0
+var _looked := 0.0
+var _touched := 0.0
+func _input(e: InputEvent) -> void:
+	if e is InputEventKey or e is InputEventMouseButton: _touched = _up
+
+func can_restart() -> bool:
+	if Net.mode != Net.Mode.OFF or Net.in_game or not App.library.busy.is_empty() or not App.library.running.is_empty(): return false
+	return _page != "publish" or _main.get_child_count() == 0 or _main.get_child(0)._step == "drop"
+
+func _keep_updated(dt: float) -> void:
+	_up += dt; _looked += dt
+	if _looked > CHECK_EVERY and Boot.state == Boot.IDLE and not Net.in_game: _looked = 0.0; Boot._ready() # looks again
+	if Boot.state != Boot.READY or _up > AUTO_SECONDS or _up - _touched < 2.0 or not can_restart(): return
+	var b := str(int(Boot._manifest(Boot.DIR + "next.json").get("build", 0)))
+	_touched = INF # only ever one go per run
+	if FileAccess.file_exists(AUTO_FILE) and FileAccess.get_file_as_string(AUTO_FILE) == b: return # tried already, so leave it to the button
+	var f := FileAccess.open(AUTO_FILE, FileAccess.WRITE)
+	if f == null: return
+	f.store_string(b); f.close(); Boot.restart()
+
+func _process(dt: float) -> void:
+	_keep_updated(dt)
 	if _bar and is_instance_valid(_bar) and App.library.busy.has(_open_id):
 		var b: Dictionary = App.library.busy[_open_id]; _bar.value = b.part; _bar_lbl.text = "%s, %d%%" % [b.what, b.part * 100]
 
@@ -384,6 +411,7 @@ func _dev() -> void:
 			if Boot.state == Boot.READY: print("READY ", Boot.notes); Boot.restart(); return
 			if Boot.state == Boot.IDLE and i > 10: break
 		print("DONE build ", Boot.build, " ", Boot.problem); get_tree().quit()
+	if a.has("say-build"): print("MENU build ", Boot.build)
 	if a.has("solo"): Net.play_solo(); Net.add_bots_to(4)
 	if a.has("lan-host"): Net.host_lan()
 	if a.has("lan-join"): Net.join_lan(a["lan-join"])

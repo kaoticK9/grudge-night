@@ -84,7 +84,7 @@ func _set_cover(f: String) -> void:
 func _zone() -> void:
 	var p := Kit.panel(Kit.box(Color(Kit.INK2, 0.7), 20, 30, Kit.YELLOW, 3)); p.custom_minimum_size.y = 300; _body.add_child(p)
 	var v := Kit.col(10); v.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(v)
-	for q in [["Drop your game here", 36, Kit.CREAM, true], ["Its folder, a .zip or an .exe. You can drop the cover picture too.", 18, Kit.DIM, false]]: var l := Kit.label(q[0], q[1], q[2], q[3]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	for q in [["Drop your game here", 36, Kit.CREAM, true], ["Its folder, a .zip or an .exe. You can drop the cover picture too. Nothing uploads until you press Upload.", 18, Kit.DIM, false]]: var l := Kit.label(q[0], q[1], q[2], q[3]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
 	var r := Kit.row(8); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r)
 	r.add_child(Kit.button("Choose a folder", func(): _pick(FileDialog.FILE_MODE_OPEN_DIR, [], func(f): drop([f])), false, 17)); r.add_child(Kit.button("Choose a file", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.zip,*.exe;Games"], func(f): drop([f])), false, 17))
 	r.add_child(Kit.button("It's a web game", func(): _m.kind = "web"; _step = "form"; _draw(), false, 17))
@@ -159,7 +159,7 @@ func _run() -> String:
 	var p := Pub.profile()
 	_say("Checking your GitHub"); e = await gh.ready_repo(p.repo)
 	if e != "": return e
-	Pub.use_live((await App.library._get_url(Pub.feed_url(p.repo))).get_string_from_utf8())
+	for at in Lib.feeds_of({"feed": Pub.feed_url(p.repo), "repo": p.repo}): Pub.use_live((await App.library._get_url(at)).get_string_from_utf8())
 	if Pub.feed().games.any(func(g): return g.id == Lib.clean_id(_m.name) and g.version == _m.version): return "Version %s is already up. Use a higher version so everyone gets the update." % _m.version
 	_say("Packing"); var box := {"part": 0.0, "why": "", "done": false}; _box = box
 	var pack := WorkerThreadPool.add_task(Pub.pack.bind(_m.duplicate(), box))

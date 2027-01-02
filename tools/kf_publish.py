@@ -8,11 +8,13 @@
   python kf_publish.py publish --name "Web Game" --version 1.0 --url https://example.com/game --upload
   python kf_publish.py list
 
+--push puts the files on a branch called kflauncher with plain git. Use it if you can push but can't make
+releases, as in Claude Code on the web. The packed game can be up to 95 MB.
 --upload uses the GitHub command-line tool (gh), signed in as the repo's owner. Without it, the files
 are left in ./kf-upload for you to attach to a release by hand.
 Your key is kept in ~/.kflauncher/maker-key.pem. Never commit it or share it.
 """
-import argparse, base64, datetime, hashlib, json, os, re, shutil, subprocess, sys, time, urllib.request, zipfile
+import argparse, base64, datetime, hashlib, json, os, re, shutil, subprocess, sys, tempfile, time, urllib.request, zipfile
 from pathlib import Path
 try:
     from cryptography.hazmat.primitives import hashes, serialization
@@ -20,7 +22,7 @@ try:
 except ImportError: sys.exit("This needs one package: pip install cryptography")
 
 HOME = Path(os.environ.get("KF_HOME", Path.home() / ".kflauncher")); KEY = HOME / "maker-key.pem"; PROFILE = HOME / "profile.json"
-SKIP = {".git", ".vs", ".svn", "node_modules", "__pycache__"}; SECRET = {".pem", ".key", ".pfx", ".env"}; LIMIT = 2000 * 1024 * 1024
+SKIP = {".git", ".vs", ".svn", "node_modules", "__pycache__"}; SECRET = {".pem", ".key", ".pfx", ".env"}; LIMIT = 2000 * 1024 * 1024; BRANCH = "kflauncher"; PUSH_LIMIT = 95 * 1024 * 1024
 
 def die(t): sys.exit("Error: " + t)
 def clean_id(s): return re.sub(r"[^a-z0-9-]", "", s.lower().replace(" ", "-"))[:48].removeprefix("-")
@@ -38,7 +40,11 @@ def profile():
     return json.loads(PROFILE.read_text(encoding="utf-8")), load_key(KEY)
 def card(p, k): return "GRUDGE-MAKER:" + base64.b64encode(json.dumps({"name": p["name"], "repo": p["repo"], "key": public_pem(k)}).encode()).decode()
 def live_feed(p, k):
-    url = os.environ.get("KF_FEED", f"https://github.com/{p['repo']}/releases/latest/download/games.json")
+    # the list can live on a release or on the kflauncher branch; the newer one counts
+    env = os.environ.get("KF_FEED")
+    urls = [env] if env else [f"https://github.com/{p['repo']}/releases/latest/download/games.json", f"https://raw.githubusercontent.com/{p['repo']}/{BRANCH}/games.json"]
+    return max((read_feed(u, k) for u in urls), key=lambda f: int(f["seq"]))
+def read_feed(url, k):
     try: text = urllib.request.urlopen(url, timeout=20).read().decode()
     except urllib.error.HTTPError as e:
         if e.code == 404: return {"seq": 0, "games": []}
@@ -66,7 +72,7 @@ def publish(a):
     f = live_feed(p, k); before = next((g for g in f["games"] if g["id"] == gid), {})
     if before.get("version") == a.version: die(f"version {a.version} is already published. Raise the version number.")
     out = Path("kf-upload") / tag; shutil.rmtree(out, ignore_errors=True); out.mkdir(parents=True)
-    at = f"https://github.com/{p['repo']}/releases/download/{tag}/"; files = []
+    at = f"https://raw.githubusercontent.com/{p['repo']}/{BRANCH}/" if a.push else f"https://github.com/{p['repo']}/releases/download/{tag}/"; files = []
     g = {"id": gid, "name": a.name[:40], "line": (a.line or before.get("line", ""))[:200], "version": a.version[:24], "players": (a.players or before.get("players", ""))[:12], "notes": (a.notes or "")[:1200], "date": datetime.date.today().isoformat()}
     if a.url:
         if not a.url.startswith("https://"): die("the web address needs to start with https://")
@@ -85,6 +91,7 @@ def publish(a):
                     zf.write(q, q.relative_to(root).as_posix())
         size = z.stat().st_size
         if size > LIMIT: die("the packed game is over 2 GB, which is more than GitHub accepts in one file.")
+        if a.push and size > PUSH_LIMIT: die("the packed game is over 95 MB, which is too big for --push. Have the person drop it onto the launcher instead.")
         h = hashlib.sha256()
         with open(z, "rb") as fh:
             for b in iter(lambda: fh.read(1 << 20), b""): h.update(b)
@@ -97,11 +104,26 @@ def publish(a):
     f["games"] = [x for x in f["games"] if x["id"] != gid] + [g]; f["seq"] = max(int(f["seq"]) + 1, int(time.time()))
     (out / "games.json").write_text(seal(f, k, "feed"), encoding="utf-8"); files.append(out / "games.json")
     title = f"{a.name} {a.version}"
-    if a.upload:
+    if a.push:
+        push(p["repo"], files, title)
+        print(f"Published {title} on the {BRANCH} branch. If you've been approved, it shows up in everyone's launcher within about 10 minutes.")
+    elif a.upload:
         if not shutil.which("gh"): die("--upload needs the GitHub tool: https://cli.github.com, then 'gh auth login'")
         subprocess.run(["gh", "release", "create", tag, "--repo", p["repo"], "--title", title, "--notes", a.notes or title, "--latest", *map(str, files)], check=True)
         print(f"Published {title}. If you've been approved, it shows up in everyone's launcher next time they open it.")
     else: print(f"Packed in {out}. Make a release with the tag {tag}, marked as latest, and attach: " + ", ".join(x.name for x in files) + f"\nhttps://github.com/{p['repo']}/releases/new?tag={tag}")
+
+def push(repo, files, title):
+    """Puts the files on their own branch with plain git, for when making a GitHub release isn't possible."""
+    url = os.environ.get("KF_GIT", f"https://github.com/{repo}")
+    with tempfile.TemporaryDirectory() as d:
+        git = lambda *c, ok=True: subprocess.run(["git", "-C", d, *c], check=ok, capture_output=not ok)
+        git("init", "-q"); git("remote", "add", "origin", url)
+        if git("fetch", "-q", "--depth", "1", "origin", BRANCH, ok=False).returncode == 0: git("checkout", "-q", "-b", BRANCH, "FETCH_HEAD")
+        elif subprocess.run(["git", "ls-remote", url], capture_output=True).returncode != 0: die(f"can't reach {url} with git.")
+        else: git("checkout", "-q", "--orphan", BRANCH)
+        for f in files: shutil.copy(f, d)
+        git("add", "-A"); git("-c", "user.name=kf_publish", "-c", "user.email=noreply@github.com", "commit", "-q", "-m", title); git("push", "-q", "origin", BRANCH)
 
 def show(a):
     p, k = profile(); print(f"{p['name']}, github.com/{p['repo']}")
@@ -112,7 +134,7 @@ q = s.add_parser("setup"); q.add_argument("--name", required=True); q.add_argume
 q = s.add_parser("publish"); q.set_defaults(go=publish)
 for x in ("name", "version"): q.add_argument("--" + x, required=True)
 for x in ("folder", "exe", "url", "line", "notes", "cover", "players"): q.add_argument("--" + x)
-q.add_argument("--upload", action="store_true")
+q.add_argument("--upload", action="store_true"); q.add_argument("--push", action="store_true", help="use plain git instead of a release")
 s.add_parser("list").set_defaults(go=show)
 if __name__ == "__main__":
     a = r.parse_args(); a.go(a)
