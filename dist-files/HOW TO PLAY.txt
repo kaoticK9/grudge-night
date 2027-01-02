@@ -78,6 +78,7 @@ They're separate programs, so only install ones from people you trust.
 If the host launches one, everyone in the party is asked to launch it too.
 Your party waits for you while you play, but chat pauses until you come back.
 
-PUBLISHING YOUR OWN GAME
-Publish > My games walks you through it. You need a free GitHub account, and
-the launcher's owner has to approve your maker card once.
+ADDING YOUR OWN GAME
+Drop your finished game onto the launcher (its folder, a .zip or an .exe) and
+press Upload. The first time, you sign in to GitHub in your browser, and the
+launcher's owner has to approve you once. Drop a new build in to update it.

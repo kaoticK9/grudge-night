@@ -32,7 +32,7 @@ func run():
 	check("finds the right program", Pub.programs(src)[0] == "Game.exe")
 	Image.create(320, 180, false, Image.FORMAT_RGB8).save_png(src + "/../cover.png")
 	var m = {"name": "Test Game!", "line": "hi", "version": "1.0", "kind": "app", "folder": src, "exe": "Game.exe", "cover": src + "/../cover.png"}; var box = {}
-	Pub.pack(m, box); check("packs: %s" % [box.get("files", box.get("why"))], box.get("done", false) and box.files.size() == 3)
+	Pub.pack(m, box); Pub.keep(box.feed); check("packs: %s" % [box.get("files", box.get("why"))], box.get("done", false) and box.files.size() == 3)
 	check("release page is prefilled", box.page == "https://github.com/someone/my-games/releases/new?tag=test-game-1-0&title=Test%20Game%21%201.0")
 	publish(lib); put("games.json", local(FileAccess.get_file_as_string(web + "games.json"), Pub.key()))
 	var cat = Sign.open(FileAccess.get_file_as_string(web + "catalog.json"), owner.save_to_string(true), "catalog"); lib.catalog = cat
@@ -47,7 +47,7 @@ func run():
 	root.get_node("Net").my_name = "Riley"; var why = lib.play(g, "room42"); check("starts %s" % why, why == "" and lib.state(g) == "running"); await create_timer(1.0).timeout
 	check("the game is told who and where: " + FileAccess.get_file_as_string(app + "ran.txt").strip_edges(), "Riley room42" in FileAccess.get_file_as_string(app + "ran.txt")); await create_timer(4.0).timeout; check("notices when it closes", lib.state(g) == "play")
 	FileAccess.open(app + "save.dat", FileAccess.WRITE).store_string("my save"); FileAccess.open(src + "/data/deep/level.txt", FileAccess.WRITE).store_string("two"); await create_timer(1.1).timeout
-	m.version = "1.1"; m.cover = ""; Pub.pack(m, {}); publish(lib); DirAccess.copy_absolute(ProjectSettings.globalize_path(Pub.DIR + "upload/test-game-1-1/games.json"), web + "games.json"); var v11 = local(FileAccess.get_file_as_string(web + "games.json"), Pub.key()); put("games.json", v11); await lib.refresh(); g = lib.find(id)
+	m.version = "1.1"; m.cover = ""; var b2 := {}; Pub.pack(m, b2); Pub.keep(b2.feed); publish(lib); DirAccess.copy_absolute(ProjectSettings.globalize_path(Pub.DIR + "upload/test-game-1-1/games.json"), web + "games.json"); var v11 = local(FileAccess.get_file_as_string(web + "games.json"), Pub.key()); put("games.json", v11); await lib.refresh(); g = lib.find(id)
 	check("sees the update, keeps the old cover", lib.state(g) == "update" and g.art != ""); await lib.install(g); check("updates and keeps the save", FileAccess.get_file_as_string(app + "data/deep/level.txt") == "two" and FileAccess.get_file_as_string(app + "save.dat") == "my save" and lib.state(g) == "play")
 	# attacks
 	var other = Crypto.new().generate_rsa(2048); var b = Sign.open(v11, Pub.key().save_to_string(true), "feed"); b.seq += 100; b.games[0].version = "9.9"; put("games.json", Sign.seal(b, other, "feed")); await lib.refresh(); check("a list signed by someone else is ignored", lib.find(id).version == "1.1")

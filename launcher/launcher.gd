@@ -46,9 +46,17 @@ func _ready() -> void:
 	App.library.closed.connect(func(_id): Net.back())
 	App.friends.changed.connect(_draw_friends)
 	Boot.changed.connect(_update_note)
+	get_window().files_dropped.connect(_dropped)
 	show_page("home")
 	Boot.confirm()
 	_dev()
+
+## Drop a game anywhere on the launcher to add it.
+func _dropped(files: PackedStringArray) -> void:
+	if Net.in_game or files.is_empty(): return
+	close_prompt()
+	if _page != "publish": show_page("publish")
+	_main.get_child(0).drop(files)
 
 func _after_match() -> void:
 	if _solo: _solo = false; Net.leave.call_deferred("")
@@ -61,7 +69,7 @@ func _sidebar() -> Control:
 	var m := Kit.panel(Kit.box(Kit.YELLOW, 10, 0)); m.custom_minimum_size = Vector2(46, 46); r.add_child(m)
 	var ml := Kit.label(Brand.SHORT, 23, Color("0b1018"), true); ml.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; ml.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; m.add_child(ml)
 	var n := Kit.label("Launcher", 23, Kit.CREAM, true); n.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; r.add_child(n); v.add_child(gap(16))
-	for q in [["home", "Home"], ["steam", "Steam games"], ["news", "News"], ["publish", "Publish"], ["settings", "Settings"]]:
+	for q in [["home", "Home"], ["steam", "Steam games"], ["news", "News"], ["publish", "Add a game"], ["settings", "Settings"]]:
 		var b := Kit.button(q[1], show_page.bind(q[0]), false, 19); b.alignment = HORIZONTAL_ALIGNMENT_LEFT; v.add_child(b); _nav[q[0]] = b
 	var sp := Control.new(); sp.size_flags_vertical = Control.SIZE_EXPAND_FILL; v.add_child(sp)
 	_update = Kit.col(8); v.add_child(_update); _update_note()
@@ -141,7 +149,7 @@ func _fill_shelf() -> void:
 		var back: Array = App.recent.map(find).filter(func(g): return not g.is_empty()).slice(0, 5)
 		if not back.is_empty(): _heading("Jump back in"); _icons(back)
 	var ours := _ours().filter(hit)
-	if not ours.is_empty(): _heading("Our games"); _icons(ours)
+	if not ours.is_empty(): _heading("Our games"); _icons(ours, _find == "")
 	if not steam.is_empty(): _heading("On Steam", func(): show_page("steam")); _icons(steam.slice(0, 10 if _find == "" else 30))
 	if ours.is_empty() and steam.is_empty(): _shelf.add_child(Kit.label("Nothing matches that.", 19, Kit.DIM))
 
@@ -149,9 +157,18 @@ func _heading(t: String, more := Callable()) -> void:
 	var r := Kit.row(); _shelf.add_child(r); r.add_child(Kit.grow(Kit.label(t, 23, Kit.CREAM, true)))
 	if more.is_valid(): r.add_child(Kit.button("See all", more, false, 15))
 
-func _icons(list: Array) -> void:
+func _icons(list: Array, add := false) -> void:
 	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 18); f.add_theme_constant_override("v_separation", 16); _shelf.add_child(f)
 	for g in list: f.add_child(_tile(g))
+	if add: f.add_child(_add_tile())
+
+func _add_tile() -> Control:
+	var b := Button.new(); b.custom_minimum_size = Vector2(ICON + 12, ICON + 66); b.pressed.connect(show_page.bind("publish")); b.mouse_entered.connect(func(): Sfx.play("hover"))
+	for st in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(st, Kit.box(Kit.INK2 if st != "normal" else Color.TRANSPARENT, 16, 0))
+	var v := Kit.col(3); b.add_child(v); Kit.fill(v, 6); v.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var p := Kit.panel(Kit.box(Color(Kit.INK2, 0.6), ICON / 7, 8, Kit.RAISE, 3)); p.custom_minimum_size = Vector2(ICON, ICON); p.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; p.mouse_filter = Control.MOUSE_FILTER_IGNORE; v.add_child(p)
+	var t := Kit.label("+", 64, Kit.DIM, true); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; p.add_child(t)
+	v.add_child(Kit.label("Add your game", 16, Kit.CREAM, false, true)); v.add_child(Kit.label("Drop it anywhere", 14, Kit.DIM)); return b
 
 func _tile(g: Dictionary) -> Control:
 	var b := Button.new(); b.custom_minimum_size = Vector2(ICON + 12, ICON + 66)

@@ -18,6 +18,65 @@ static func good_repo(r: String) -> bool:
 		for c in part: if not c.to_lower() in "abcdefghijklmnopqrstuvwxyz0123456789-_.": return false
 	return true
 
+## Uses the identity the command-line tool made, so the launcher and your AI are the same maker.
+static func adopt() -> void:
+	if FileAccess.file_exists(DIR + "maker-key.pem"): return
+	var home := OS.get_environment("KF_HOME")
+	if home == "": home = (OS.get_environment("USERPROFILE") if OS.has_feature("windows") else OS.get_environment("HOME")).replace("\\", "/").path_join(".kflauncher")
+	var k := CryptoKey.new(); var p := Lib._json(FileAccess.get_file_as_string(home.path_join("profile.json"))) if FileAccess.file_exists(home.path_join("profile.json")) else {}
+	if not p.has("name") or not good_repo(str(p.get("repo", ""))) or k.load(home.path_join("maker-key.pem")) != OK: return
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR)); k.save(DIR + "maker-key.pem"); Lib._write(DIR + "profile.json", JSON.stringify({"name": str(p.name).left(24), "repo": p.repo}))
+
+## What a dropped file or folder looks like: {folder, only, exes, name, size, count, warn} or {why}.
+static func look_at(path: String) -> Dictionary:
+	path = path.replace("\\", "/"); var d := {"folder": path, "only": "", "exes": [], "warn": "", "why": "", "size": 0, "count": 0}
+	if not DirAccess.dir_exists_absolute(path):
+		match path.get_extension().to_lower():
+			"zip":
+				var to := ProjectSettings.globalize_path(DIR + "drop"); _wipe(to); DirAccess.make_dir_recursive_absolute(to); var box := {"ok": false, "why": "", "part": 0.0, "size": 0}
+				Lib._unpack(path, to, box)
+				if box.why != "": return {"why": box.why}
+				d.folder = to
+			"exe":
+				d.folder = path.get_base_dir(); d.only = path.get_file(); d.exes = [d.only]
+				# an .exe with its parts beside it needs the lot; a lone one in Downloads doesn't
+				var near := DirAccess.get_files_at(d.folder)
+				d.parts = near.size() < 400 and (Array(near).any(func(f): return f.get_extension().to_lower() in ["dll", "pck"] ) or DirAccess.dir_exists_absolute(path.get_basename() + "_Data"))
+				if d.parts: d.only = ""
+			_: return {"why": "Drop the game's folder, a .zip or an .exe."}
+	# a zip or folder that only holds one folder: step inside
+	while d.only == "" and DirAccess.get_files_at(d.folder).is_empty() and DirAccess.get_directories_at(d.folder).size() == 1: d.folder = d.folder.path_join(DirAccess.get_directories_at(d.folder)[0])
+	if path.get_extension().to_lower() != "exe": d.exes = programs(d.folder)
+	for x in d.exes: # the one named after the game, if there is one
+		if Lib.clean_id(x.get_basename()) == Lib.clean_id(d.folder.get_file()): d.exes.erase(x); d.exes.push_front(x); break
+	_measure(d)
+	var top := Array(DirAccess.get_files_at(d.folder)); var dirs := Array(DirAccess.get_directories_at(d.folder))
+	if d.only == "" and (top.any(func(f): return f.get_extension().to_lower() in ["sln", "csproj", "uproject"] or f == "project.godot") or "ProjectSettings" in dirs): d.warn = "This looks like the project you make the game in, not the finished game. Drop the built version instead."
+	if d.exes.is_empty(): return {"why": d.warn if d.warn != "" else "There's no .exe in there. Drop the finished Windows game."}
+	d.name = nice_name(path.get_file().get_basename() if path.get_extension().to_lower() in ["zip", "exe"] else path.get_file(), d.exes[0])
+	return d
+
+static func _measure(d: Dictionary) -> void:
+	d.size = 0; d.count = 0
+	if d.only != "": d.count = 1; d.size = FileAccess.open(d.folder.path_join(d.only), FileAccess.READ).get_length(); return
+	_walk(d.folder, "", func(_r, n): d.size += n; d.count += 1)
+
+static func nice_name(from: String, exe: String) -> String:
+	var n := from
+	if Lib.clean_id(n) in ["", "build", "builds", "bin", "release", "debug", "publish", "windows", "win64", "win-x64", "export", "dist", "output", "game", "app", "drop"]: n = exe.get_file().get_basename()
+	n = RegEx.create_from_string("(?i)[-_ ]*(win(dows)?[-_ ]?(x?64|x?86|32)?|x64|release|build|v?\\d+(\\.\\d+)+)(?=$|[-_ ])").sub(n, "", true).replace("_", " ").replace("-", " ").strip_edges()
+	n = RegEx.create_from_string("([a-z])([A-Z])").sub(n, "$1 $2", true)
+	return n.left(40) if n != "" else exe.get_file().get_basename()
+
+static func next_version(v: String) -> String:
+	var m := RegEx.create_from_string("^(.*?)(\\d+)(\\D*)$").search(v)
+	return m.get_string(1) + str(m.get_string(2).to_int() + 1) + m.get_string(3) if m else v + ".1"
+
+static func _wipe(d: String) -> void:
+	if not DirAccess.dir_exists_absolute(d) or not d.begins_with(ProjectSettings.globalize_path(DIR)): return
+	for f in DirAccess.get_files_at(d): DirAccess.remove_absolute(d.path_join(f))
+	for s in DirAccess.get_directories_at(d): _wipe(d.path_join(s)); DirAccess.remove_absolute(d.path_join(s))
+
 ## Slow (a few seconds): makes your key. Run it on a thread.
 static func create(name: String, repo: String) -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR))
@@ -83,7 +142,9 @@ static func pack(m: Dictionary, box: Dictionary) -> void:
 	var g := {"id": id, "name": str(m.name).left(40), "line": str(m.line).left(200), "version": str(m.version).left(24), "kind": m.kind, "players": str(m.get("players", "")).left(12), "notes": str(m.get("notes", "")).left(1200), "date": Time.get_date_string_from_system()}
 	var files := ["games.json"]
 	if m.kind == "app":
-		var list := []; _walk(m.folder, "", func(rel, size): list.append([rel, size]))
+		var list := []
+		if m.get("only", "") != "": list = [[m.only, 0]]
+		else: _walk(m.folder, "", func(rel, size): list.append([rel, size]))
 		if list.is_empty(): box.why = "That folder is empty."; return
 		var total := 0; for f in list: total += f[1]
 		var zip := out + tag + ".zip"; var z := ZIPPacker.new()
@@ -109,10 +170,13 @@ static func pack(m: Dictionary, box: Dictionary) -> void:
 		im.convert(Image.FORMAT_RGB8); im.save_jpg(out + tag + ".jpg", 0.88); g.art = from + tag + ".jpg"; files.append(tag + ".jpg")
 	elif before.has("art"): g.art = before.art
 	f.games = f.games.filter(func(x): return x.id != id); f.games.append(g); f.seq = maxi(int(f.seq) + 1, int(Time.get_unix_time_from_system()))
-	Lib._write(out + "games.json", Sign.seal(f, k, "feed")); Lib._write(DIR + "feed.json", JSON.stringify(f))
+	Lib._write(out + "games.json", Sign.seal(f, k, "feed"))
+	box.feed = f # kept only once it's really uploaded
 	box.folder = ProjectSettings.globalize_path(out); box.files = files; box.tag = tag; box.repo = p.repo
 	box.page = "https://github.com/%s/releases/new?tag=%s&title=%s" % [p.repo, tag, ("%s %s" % [g.name, g.version]).uri_encode()]
-	box.done = true
+	box.game = g; box.done = true
+
+static func keep(f: Dictionary) -> void: Lib._write(DIR + "feed.json", JSON.stringify(f))
 
 # ---------------------------------------------------------------- owner only
 ## Returns the new signed catalog text, or "" if the key isn't the launcher's.

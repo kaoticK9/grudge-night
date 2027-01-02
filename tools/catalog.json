@@ -1,37 +1,42 @@
 {
-  "name": "KF Games",
-  "news": [
-    {
-      "date": "2026-12-31",
-      "title": "Grudge Night is now KFLauncher",
-      "text": "One home for all our games. Click an icon and launch. New here: your Steam games, friends, party chat and this news page."
-    },
-    {
-      "date": "2026-12-31",
-      "title": "Hitlist: the fairground",
-      "text": "A third map with a carousel and a hedge maze, secret missions, eight hammers to unlock and four new costumes.",
-      "game": "hitlist"
-    },
-    {
-      "date": "2026-12-30",
-      "title": "King Thief is here",
-      "text": "One crown, three floating arenas, and a floor that hates you.",
-      "game": "king"
-    }
-  ],
-  "games": [
-    {
-      "id": "backlog-hero",
-      "name": "RPG Dump",
-      "maker": "kaoticK9",
-      "line": "Dungeons, Unnecessary Minigames & Progression.",
-      "kind": "follow",
-      "follow": "https://raw.githubusercontent.com/kaoticK9/Backlog-Hero-Updates/main/latest.json",
-      "exe": "App/Backlog.exe",
-      "version_file": "App/VERSION.txt",
-      "size": 274117902,
-      "icon": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/rpg-dump-icon.png",
-      "art": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/rpg-dump.jpg"
-    }
-  ]
+ "name": "KF Games",
+ "news": [
+  {
+   "date": "2027-01-01",
+   "title": "Drop your games in",
+   "text": "Drag a game onto the launcher, press Upload, and it shows up on everyone's home page. Drop a new build the same way to update it."
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Grudge Night is now KFLauncher",
+   "text": "One home for all our games. Click an icon and launch. New here: your Steam games, friends, party chat and this news page."
+  },
+  {
+   "date": "2026-12-31",
+   "title": "Hitlist: the fairground",
+   "text": "A third map with a carousel and a hedge maze, secret missions, eight hammers to unlock and four new costumes.",
+   "game": "hitlist"
+  },
+  {
+   "date": "2026-12-30",
+   "title": "King Thief is here",
+   "text": "One crown, three floating arenas, and a floor that hates you.",
+   "game": "king"
+  }
+ ],
+ "games": [
+  {
+   "id": "backlog-hero",
+   "name": "RPG Dump",
+   "maker": "kaoticK9",
+   "line": "Dungeons, Unnecessary Minigames & Progression.",
+   "kind": "follow",
+   "follow": "https://raw.githubusercontent.com/kaoticK9/Backlog-Hero-Updates/main/latest.json",
+   "exe": "App/Backlog.exe",
+   "version_file": "App/VERSION.txt",
+   "size": 274117902,
+   "icon": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/rpg-dump-icon.png",
+   "art": "https://raw.githubusercontent.com/kaoticK9/grudge-night/download/rpg-dump.jpg"
+  }
+ ]
 }

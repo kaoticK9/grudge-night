@@ -5,6 +5,7 @@ const Locker = preload("res://core/locker.gd")
 const Library = preload("res://core/library.gd")
 var library: Node
 var friends: Node
+var github: Node
 const FILE := "user://settings.cfg"
 var player_name := ""
 var look_speed := 1.0
@@ -36,6 +37,7 @@ func _ready() -> void:
 	Locker.load_all(); Net.my_hammer = Locker.chosen
 	library = Library.new(); add_child(library)
 	friends = preload("res://core/friends.gd").new(); add_child(friends)
+	github = preload("res://core/github.gd").new(); add_child(github)
 	apply()
 	if args.has("shots"): _shoot()
 	Net.launch.connect(_launch)

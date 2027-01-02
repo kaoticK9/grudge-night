@@ -1,148 +1,271 @@
 extends VBoxContainer
-## Add or update your own games. Also where the launcher's owner approves other makers.
+## Drop a game in, press Upload, and it's an icon for everyone. Also where the owner approves makers.
 const Kit = preload("res://launcher/skin.gd")
 const Pub = preload("res://core/publisher.gd")
 const Lib = preload("res://core/library.gd")
 var _tab := "game"
-var _body := Kit.col(12)
-var _m := {"name": "", "line": "", "version": "1.0", "kind": "app", "folder": "", "exe": "", "url": "", "players": "", "cover": "", "notes": ""}
-var _exes: Array = []
+var _body := Kit.col(14)
+var _m := {}          # the game being added
+var _d := {}          # what was dropped
+var _step := "drop"   # drop, form, work, code, done
+var _what := ""
 var _box := {}
-var _bar: ProgressBar
 var _why := ""
-var _card_text := ""
+var _code := ""
+var _bar: ProgressBar
+var _stop := false
 var _owner_key := ""
-var _catalog_out := ""
+var _card_text := ""
+var _asks: Array = []
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 14)
-	add_child(Kit.label("Publish", 36, Kit.CREAM, true))
-	var t := Kit.row(8); add_child(t)
-	for q in [["game", "My games"], ["maker", "My maker card"], ["owner", "Approve makers"]]: t.add_child(Kit.button(q[1], func(): _tab = q[0]; _why = ""; _draw_tab(), false, 18))
+	add_theme_constant_override("separation", 14); Pub.adopt(); _blank()
+	var top := Kit.row(8); add_child(top); top.add_child(Kit.grow(Kit.label("Add a game", 36, Kit.CREAM, true)))
+	for q in [["game", "My games"], ["maker", "My maker ID"], ["owner", "Approve makers"]]: top.add_child(Kit.button(q[1], _go.bind(q[0]), false, 16))
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(sc)
-	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(_body)
-	_draw_tab()
+	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(_body); _draw()
 
-func _text(t: String, c := Kit.DIM, bold := false) -> void: _body.add_child(Kit.wrap(Kit.label(t, 18, c, false, bold), 300))
-func _ask(title: String, key: String, hint := "", mx := 0) -> void:
-	_body.add_child(Kit.label(title, 18, Kit.CREAM, false, true)); var f := Kit.field(hint, _m[key], mx); _body.add_child(f); f.text_changed.connect(func(x): _m[key] = x.strip_edges())
+func _go(tab: String) -> void:
+	if _step in ["work", "code"]: return
+	_tab = tab; _why = ""; _draw()
+	if tab == "owner": _find_asks()
+func _blank() -> void: _m = {"name": "", "line": "", "version": "1.0", "kind": "app", "folder": "", "only": "", "exe": "", "url": "", "players": "", "cover": "", "notes": "", "update": false}; _d = {}
+func _text(t: String, c := Kit.DIM, bold := false, size := 18) -> void: _body.add_child(Kit.wrap(Kit.label(t, size, c, false, bold), 300))
+func _big(t: String, go: Callable) -> Button: var b := Kit.button(t, go, true, 26); b.custom_minimum_size.y = 66; _body.add_child(b); return b
 
-func _draw_tab() -> void:
+func _draw() -> void:
+	if not is_node_ready() and not is_inside_tree(): return
 	for c in _body.get_children(): _body.remove_child(c); c.queue_free()
 	_bar = null
 	match _tab:
-		"game": _games() if not Pub.profile().is_empty() else _setup()
-		"maker": _maker() if not Pub.profile().is_empty() else _setup()
+		"maker": _maker()
 		"owner": _owner()
-	if _why != "": _text(_why, Kit.YELLOW, true)
+		"game":
+			match _step:
+				"drop": _zone()
+				"form": _form()
+				"work": _work()
+				"code": _sign_in_card()
+				"done": _done()
+	if _why != "" and _step != "done": _text(_why, Kit.GOLD, true)
 
-func _setup() -> void:
-	_text("Set this up once. Your games get stored in a public GitHub repo of your own, and signed with a key that never leaves this PC.")
-	_body.add_child(Kit.label("Your maker name", 18, Kit.CREAM, false, true)); var n := Kit.field("Shown on your games", App.player_name, 24); _body.add_child(n)
-	_body.add_child(Kit.label("Your GitHub repo", 18, Kit.CREAM, false, true)); var r := Kit.field("your-name/my-games"); _body.add_child(r)
-	_text("Make one at github.com/new: set it to Public and tick Add a README.")
-	var b := Kit.button("Create my maker card", func(): pass, true, 22); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
-	b.pressed.connect(func():
-		var repo := r.text.strip_edges().trim_prefix("https://github.com/").trim_suffix("/").trim_suffix(".git")
-		if Lib.clean_id(n.text) in ["", "house"]: _why = "Pick a maker name with letters or numbers in it."; _draw_tab(); return
-		if not Pub.good_repo(repo): _why = "The repo should look like your-name/my-games."; _draw_tab(); return
-		b.disabled = true; b.text = "Making your key..."
-		await get_tree().process_frame
-		var job := WorkerThreadPool.add_task(Pub.create.bind(n.text.strip_edges(), repo))
-		while not WorkerThreadPool.is_task_completed(job): await get_tree().process_frame
-		WorkerThreadPool.wait_for_task_completion(job); _why = ""; _tab = "maker"; _draw_tab())
+# ---------------------------------------------------------------- 1. drop
+func drop(files: PackedStringArray) -> void:
+	if _step in ["work", "code"]: return
+	_tab = "game"; _why = ""
+	for f in files:
+		if f.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]: _set_cover(f); files.remove_at(files.find(f)); break
+	if files.is_empty():
+		if _step != "form": _why = "Got the picture. Now drop the game itself."
+		_draw(); return
+	var path := files[0]; _step = "work"; _what = "Looking at your game"; _box = {}; _draw()
+	var out := {}
+	var job := WorkerThreadPool.add_task(func(): out.merge(Pub.look_at(path)))
+	while not WorkerThreadPool.is_task_completed(job): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(job)
+	if out.why != "": _why = out.why; _step = "drop"; _draw(); return
+	_d = out; _m.kind = "app"; _m.folder = out.folder; _m.only = out.only; _m.exe = out.exes[0]; _why = out.warn
+	# the same program as one of your games means it's a new version of it
+	var mine: Array = Pub.feed().games; var old := {}
+	for g in mine: if g.id == Lib.clean_id(out.name) or g.get("exe", "").get_file() == _m.exe.get_file(): old = g
+	if not old.is_empty(): _from(old)
+	elif _m.name == "": _m.name = out.name
+	_step = "form"; _draw()
 
-func _maker() -> void:
-	var p := Pub.profile(); var ok: bool = App.library.makers.any(func(m): return m.get("key", "") == Pub.key().save_to_string(true))
-	_text("%s, publishing from github.com/%s" % [p.name, p.repo], Kit.CREAM, true)
-	_text("You're approved. Your games show up for everyone." if ok else "Not approved yet. Send this card to the launcher's owner. It's safe to share.", Kit.YELLOW, true)
-	var t := Kit.field("", Pub.card()); t.editable = false; _body.add_child(t)
-	var r := Kit.row(8); _body.add_child(r)
-	var c := Kit.button("Copy my maker card", func(): pass, true, 20); c.pressed.connect(func(): DisplayServer.clipboard_set(Pub.card()); c.text = "Copied"); r.add_child(c)
-	r.add_child(Kit.button("Back up my key", func(): OS.shell_open(ProjectSettings.globalize_path(Pub.DIR)), false, 18))
-	_text("Copy maker-key.pem somewhere safe and never share it. Without it you can't update your games, and you'd have to be approved again with a new one.")
+func _from(g: Dictionary) -> void:
+	for k in ["name", "line", "players"]: _m[k] = str(g.get(k, ""))
+	_m.version = Pub.next_version(str(g.version)); _m.update = true
+	if g.kind == "web": _m.kind = "web"; _m.url = g.url
 
-func _games() -> void:
-	if _box.get("done", false): _upload(); return
+func _set_cover(f: String) -> void:
+	if Lib._picture(FileAccess.get_file_as_bytes(f)) == null: _why = "That picture can't be used. Try a PNG or JPG."
+	else: _m.cover = f
+
+func _zone() -> void:
+	var p := Kit.panel(Kit.box(Color(Kit.INK2, 0.7), 20, 30, Kit.YELLOW, 3)); p.custom_minimum_size.y = 300; _body.add_child(p)
+	var v := Kit.col(10); v.alignment = BoxContainer.ALIGNMENT_CENTER; p.add_child(v)
+	for q in [["Drop your game here", 36, Kit.CREAM, true], ["Its folder, a .zip or an .exe. You can drop the cover picture too.", 18, Kit.DIM, false]]: var l := Kit.label(q[0], q[1], q[2], q[3]); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; v.add_child(l)
+	var r := Kit.row(8); r.alignment = BoxContainer.ALIGNMENT_CENTER; v.add_child(r)
+	r.add_child(Kit.button("Choose a folder", func(): _pick(FileDialog.FILE_MODE_OPEN_DIR, [], func(f): drop([f])), false, 17)); r.add_child(Kit.button("Choose a file", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.zip,*.exe;Games"], func(f): drop([f])), false, 17))
+	r.add_child(Kit.button("It's a web game", func(): _m.kind = "web"; _step = "form"; _draw(), false, 17))
 	var mine: Array = Pub.feed().games
 	if not mine.is_empty():
-		_text("Update one of yours:", Kit.CREAM, true); var r := HFlowContainer.new(); r.add_theme_constant_override("h_separation", 8); r.add_theme_constant_override("v_separation", 8); _body.add_child(r)
-		for g in mine: r.add_child(Kit.button("%s  %s" % [g.name, g.version], func():
-			for k in ["name", "line", "version", "kind", "players"]: _m[k] = str(g.get(k, ""))
-			_m.url = g.url if g.kind == "web" else ""; _m.exe = g.get("exe", ""); _m.folder = ""; _exes = []; _draw_tab(), false, 17))
-		_text("Or fill this in for a new one.")
-	var k := Kit.row(8); _body.add_child(k)
-	for q in [["app", "Windows game"], ["web", "Web game"]]: k.add_child(Kit.button(q[1], func(): _m.kind = q[0]; _draw_tab(), _m.kind == q[0], 18))
-	_ask("Name", "name", "Backlog Hero", 40); _ask("One line about it", "line", "What do you do in it?", 200)
+		_text("Your games", Kit.CREAM, true, 21)
+		for g in mine:
+			var row := Kit.panel(Kit.box(Kit.INK2, 12, 14)); _body.add_child(row); var h := Kit.row(10); row.add_child(h)
+			h.add_child(Kit.grow(Kit.label("%s   version %s" % [g.name, g.version], 18, Kit.CREAM, false, true))); h.add_child(Kit.label("Drop the new version above to update it" if g.kind == "app" else "Web game", 15, Kit.DIM))
+
+# ---------------------------------------------------------------- 2. a few words about it
+func _ask(at: Container, title: String, key: String, hint := "", mx := 0) -> void:
+	at.add_child(Kit.label(title, 16, Kit.DIM, false, true)); var f := Kit.field(hint, _m[key], mx); f.add_theme_font_size_override("font_size", 19); at.add_child(f); f.text_changed.connect(func(x): _m[key] = x.strip_edges())
+
+func _form() -> void:
+	var h := Kit.row(24); _body.add_child(h)
+	var l := Kit.col(8); h.add_child(l)
+	var b := Button.new(); b.custom_minimum_size = Vector2(230, 230); b.size_flags_vertical = Control.SIZE_SHRINK_BEGIN; l.add_child(b)
+	for st in ["normal", "hover", "pressed", "focus"]: b.add_theme_stylebox_override(st, Kit.box(Kit.INK2, 30, 0, Kit.YELLOW if st == "hover" else Kit.RAISE, 3))
+	b.pressed.connect(func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.png,*.jpg,*.jpeg,*.webp;Pictures"], func(f): _set_cover(f); _draw()))
+	if _m.cover != "":
+		var t := TextureRect.new(); t.texture = ImageTexture.create_from_image(Lib._square(Lib._picture(FileAccess.get_file_as_bytes(_m.cover)))); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.mouse_filter = Control.MOUSE_FILTER_IGNORE; b.add_child(t); Kit.fill(t)
+	else: var t: Label = Kit.wrap(Kit.label("Drop a picture here" if not _m.update else "Keeps the current picture, or drop a new one", 18, Kit.DIM, false, true)); t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; t.vertical_alignment = VERTICAL_ALIGNMENT_CENTER; b.add_child(t); Kit.fill(t, 20)
+	var v := Kit.col(6); h.add_child(Kit.grow(v))
+	_ask(v, "Name", "name", "", 40); _ask(v, "What is it, in one line?", "line", "", 200)
+	if _m.kind == "web": _ask(v, "Web address", "url", "https://")
+	var r := Kit.row(12); v.add_child(r)
+	var a := Kit.col(6); a.custom_minimum_size.x = 120; r.add_child(a); _ask(a, "Version", "version", "", 24); var c := Kit.col(6); c.custom_minimum_size.x = 120; r.add_child(c); _ask(c, "Players", "players", "1-4", 12)
+	var e := Kit.col(6); r.add_child(Kit.grow(e)); _ask(e, "What's new? (optional)", "notes", "", 600)
 	if _m.kind == "app":
-		_body.add_child(Kit.label("The game's folder", 18, Kit.CREAM, false, true)); var r := Kit.row(10); _body.add_child(r)
-		r.add_child(Kit.button("Choose folder", func(): _pick(FileDialog.FILE_MODE_OPEN_DIR, [], func(d): _m.folder = d; _exes = Pub.programs(d); _m.exe = _m.exe if _m.exe in _exes else (_exes[0] if not _exes.is_empty() else ""); _draw_tab()), false, 18)); r.add_child(Kit.label(_m.folder if _m.folder != "" else "The built game, not its source code", 17, Kit.DIM))
-		if not _exes.is_empty():
-			_body.add_child(Kit.label("Which program starts it?", 18, Kit.CREAM, false, true)); var o := OptionButton.new(); o.add_theme_font_size_override("font_size", 18); _body.add_child(o)
-			for e in _exes.slice(0, 20): o.add_item(e)
-			o.selected = maxi(0, _exes.find(_m.exe)); o.item_selected.connect(func(i): _m.exe = _exes[i])
-	else: _ask("Web address", "url", "https://")
-	_ask("Version", "version", "1.0", 24); _ask("What's new in this version?", "notes", "Shown on the news page", 600); _ask("Players (optional)", "players", "1-4", 12)
-	var cr := Kit.row(10); _body.add_child(cr); cr.add_child(Kit.button("Choose cover picture", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.png,*.jpg,*.jpeg,*.webp;Pictures"], func(f): _m.cover = f; _draw_tab()), false, 18)); cr.add_child(Kit.label(_m.cover.get_file() if _m.cover != "" else "Wide pictures look best, like 1280x720", 17, Kit.DIM))
-	var b := Kit.button("Pack it up", _pack, true, 26); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
-	_bar = ProgressBar.new(); _bar.max_value = 1; _bar.step = 0.001; _bar.visible = false; _bar.custom_minimum_size.y = 18; _body.add_child(_bar)
+		var f := Kit.panel(Kit.box(Kit.INK2, 12, 14)); _body.add_child(f); var fr := Kit.row(12); f.add_child(fr)
+		fr.add_child(Kit.grow(Kit.wrap(Kit.label("%s, %d %s, %s" % [_m.only if _m.only != "" else _m.folder.get_file() + " folder", _d.count, "file" if _d.count == 1 else "files", String.humanize_size(_d.size)], 17, Kit.CREAM, false, true), 200)))
+		if _d.has("parts"): fr.add_child(Kit.button("Use its whole folder" if _m.only != "" else "Use only the .exe", func(): _d.only = "" if _m.only != "" else _d.exes[0]; _m.only = _d.only; Pub._measure(_d); _draw(), false, 15))
+		if _d.exes.size() > 1:
+			fr.add_child(Kit.label("Starts with", 16, Kit.DIM)); var o := OptionButton.new(); o.add_theme_font_size_override("font_size", 16); o.clip_text = true; o.custom_minimum_size.x = 220; fr.add_child(o)
+			for x in _d.exes.slice(0, 20): o.add_item(x)
+			o.selected = maxi(0, _d.exes.find(_m.exe)); o.item_selected.connect(func(i): _m.exe = _d.exes[i])
+	_big("Upload the update" if _m.update else "Upload to the launcher", _start)
+	_text("It goes on your public GitHub, where anyone can download it.", Kit.DIM, false, 15)
+	var back := Kit.button("Start over", func(): _blank(); _why = ""; _step = "drop"; _draw(), false, 15); back.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(back)
 
 func _pick(mode: int, filters: Array, done: Callable) -> void:
 	var d := FileDialog.new(); d.use_native_dialog = true; d.access = FileDialog.ACCESS_FILESYSTEM; d.file_mode = mode; d.filters = PackedStringArray(filters); add_child(d)
 	d.dir_selected.connect(done); d.file_selected.connect(done); d.canceled.connect(d.queue_free); d.popup_centered(Vector2i(900, 600))
 
-func _pack() -> void:
+# ---------------------------------------------------------------- 3. pack and upload
+func _start() -> void:
 	_why = ""
 	if Lib.clean_id(_m.name) == "": _why = "Give the game a name."
-	elif Pub.feed().games.any(func(g): return g.id == Lib.clean_id(_m.name) and g.version == _m.version): _why = "You've already published version %s. Raise the version number so everyone gets the update." % _m.version
-	elif _m.kind == "app" and _m.folder == "": _why = "Choose the game's folder."
-	elif _m.kind == "app" and _m.exe == "": _why = "There's no .exe in that folder. Choose the built game, or publish it as a web game."
-	elif _m.kind == "web" and not Lib.good_url(_m.url): _why = "The web address needs to start with https://"
-	if _why != "": _draw_tab(); return
-	_box = {"part": 0.0, "why": "", "done": false}; _bar.visible = true
-	Pub.use_live((await App.library._get_url(Pub.feed_url(Pub.profile().repo))).get_string_from_utf8())
-	var job := WorkerThreadPool.add_task(Pub.pack.bind(_m.duplicate(), _box))
-	while not WorkerThreadPool.is_task_completed(job):
-		if _bar and is_instance_valid(_bar): _bar.value = _box.part
-		await get_tree().process_frame
-	WorkerThreadPool.wait_for_task_completion(job); _why = _box.why; _draw_tab()
+	elif _m.version == "": _why = "Give it a version, like 1.0."
+	elif _m.kind == "web" and not (Lib.good_url(_m.url) and _m.url.begins_with("https://")): _why = "The web address needs to start with https://"
+	if _why != "": _draw(); return
+	var err := await _run()
+	if not is_inside_tree(): return
+	_why = err; _step = "done" if err == "" else "form"; _draw()
 
-func _upload() -> void:
-	_text("%s is packed. One step left: put it on your GitHub." % _m.name, Kit.CREAM, true)
-	_text("1. Press the button. It opens your release page and the folder with your files.\n2. Drag these onto the page: %s\n3. Wait for them to finish uploading, then press Publish release." % ", ".join(_box.files))
+func _say(t: String) -> void: _step = "work"; _what = t; _box = {}; _draw()
+
+func _run() -> String:
+	var gh: Node = App.github; _stop = false
+	_say("Getting ready"); var e: String = await gh.ready_tool()
+	if e != "": return e
+	if not await gh.check_login():
+		_code = ""; _step = "code"; _draw()
+		if not await gh.sign_in(func(c): _code = c; DisplayServer.clipboard_set(c); _draw()): return "" if not is_inside_tree() else "You're not signed in to GitHub yet, so nothing was uploaded."
+	if Pub.profile().is_empty():
+		_say("Setting up your maker ID"); var nm: String = App.player_name if Lib.clean_id(App.player_name) != "" else gh.login
+		if App.library.makers.any(func(x): return Lib.clean_id(x.name) == Lib.clean_id(nm)) or Lib.clean_id(nm) == "house": nm = gh.login # that name is taken
+		var job := WorkerThreadPool.add_task(Pub.create.bind(nm, gh.login + "/kf-games"))
+		while not WorkerThreadPool.is_task_completed(job): await get_tree().process_frame
+		WorkerThreadPool.wait_for_task_completion(job)
+	var p := Pub.profile()
+	_say("Checking your GitHub"); e = await gh.ready_repo(p.repo)
+	if e != "": return e
+	Pub.use_live((await App.library._get_url(Pub.feed_url(p.repo))).get_string_from_utf8())
+	if Pub.feed().games.any(func(g): return g.id == Lib.clean_id(_m.name) and g.version == _m.version): return "Version %s is already up. Use a higher version so everyone gets the update." % _m.version
+	_say("Packing"); var box := {"part": 0.0, "why": "", "done": false}; _box = box
+	var pack := WorkerThreadPool.add_task(Pub.pack.bind(_m.duplicate(), box))
+	while not WorkerThreadPool.is_task_completed(pack): await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(pack)
+	if box.why != "": return box.why
+	_say("Uploading %s. Keep the launcher open" % String.humanize_size(int(box.game.get("size", 0))) if box.game.has("size") else "Uploading")
+	e = await gh.release(p.repo, box.tag, "%s %s" % [_m.name, _m.version], _m.notes, box.files.map(func(f): return box.folder.path_join(f)))
+	if e != "": return e
+	Pub.keep(box.feed); _clean(box.folder)
+	_say("Putting it in the launcher"); await App.library.refresh()
+	if not _approved(): await gh.ask_approval(p.name, Pub.card())
+	return ""
+
+func _clean(dir: String) -> void: # the upload copy can be big
+	for f in DirAccess.get_files_at(dir): if f.ends_with(".zip"): DirAccess.remove_absolute(dir.path_join(f))
+	Pub._wipe(ProjectSettings.globalize_path(Pub.DIR + "drop"))
+
+func _approved() -> bool:
+	var k := Pub.key()
+	return k != null and App.library.makers.any(func(m): return str(m.get("key", "")).strip_edges() == k.save_to_string(true).strip_edges())
+
+func _work() -> void:
+	_text(_what + "...", Kit.CREAM, true, 26)
+	_bar = ProgressBar.new(); _bar.max_value = 1; _bar.step = 0.001; _bar.show_percentage = false; _bar.custom_minimum_size.y = 18; _bar.add_theme_stylebox_override("background", Kit.box(Kit.RAISE, 6, 0)); _bar.add_theme_stylebox_override("fill", Kit.box(Kit.YELLOW, 6, 0)); _body.add_child(_bar)
+	if _what != "Packing": _bar.indeterminate = true
+
+func _process(_dt: float) -> void:
+	if _bar and is_instance_valid(_bar) and not _bar.indeterminate: _bar.value = _box.get("part", 0.0)
+
+func _sign_in_card() -> void:
+	_text("Sign in to GitHub", Kit.CREAM, true, 28); _text("Just this once. You'll sign in on GitHub's own site, and the launcher never sees your password.")
+	if _code == "": _text("Getting a code...", Kit.YELLOW, true); return
+	var p := Kit.panel(Kit.box(Kit.INK2, 16, 24)); _body.add_child(p); var l := Kit.label(_code, 54, Kit.CREAM, true); l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER; p.add_child(l)
+	_big("Open GitHub and paste this code", func(): DisplayServer.clipboard_set(_code); OS.shell_open("https://github.com/login/device"))
+	_text("The code is already copied. Once GitHub says you're connected, come back here and the upload carries on by itself. Only ever type in a code you can see here.")
+	var c := Kit.button("Cancel", func(): App.github.cancel_sign_in(), false, 16); c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(c)
+
+func _done() -> void:
+	var g: Dictionary = App.library.find(Lib.clean_id(Pub.profile().name) + "." + Lib.clean_id(_m.name))
+	if not _approved():
+		_text("%s is uploaded" % _m.name, Kit.CREAM, true, 32); _text("One thing left: kaoticK9 has to approve you, just this once. Your request has been sent. As soon as it's approved, your game appears for everyone.", Kit.CREAM)
+	elif g.get("version", "") == _m.version:
+		_text("%s is in the launcher" % _m.name, Kit.CREAM, true, 32); _text("Everyone with the launcher open sees it within a few minutes.", Kit.CREAM)
+	else: _text("%s is uploaded" % _m.name, Kit.CREAM, true, 32); _text("GitHub can take a few minutes to show it. It will appear by itself.", Kit.CREAM)
+	_big("See it on the home page", func(): App.library.refresh(); get_tree().current_scene.show_page("home"))
+	var b := Kit.button("Add another game", func(): _blank(); _step = "drop"; _draw(), false, 17); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
+
+# ---------------------------------------------------------------- your identity
+func _maker() -> void:
+	if Pub.profile().is_empty(): _text("You'll get a maker ID the first time you upload a game. There's nothing to set up."); return
+	var p := Pub.profile()
+	_text("%s, uploading to github.com/%s" % [p.name, p.repo], Kit.CREAM, true, 22); _text("Approved. Your games show up for everyone." if _approved() else "Waiting for kaoticK9 to approve you.", Kit.YELLOW, true)
 	var r := Kit.row(8); _body.add_child(r)
-	r.add_child(Kit.button("Open GitHub and my files", func(): OS.shell_open(_box.folder); OS.shell_open(_box.page), true, 22))
-	var c := Kit.button("Check it's live", func(): pass, false, 18); r.add_child(c)
-	c.pressed.connect(func():
-		c.text = "Checking..."; await App.library.refresh()
-		var p := Pub.profile(); var g: Dictionary = App.library.find(Lib.clean_id(p.name) + "." + Lib.clean_id(_m.name))
-		_why = "It's live. Everyone will see it next time they open the launcher." if g.get("version", "") == _m.version else ("Not there yet. Check the release is published with all the files, and that your maker card is approved.")
-		_draw_tab())
-	_body.add_child(Kit.button("Publish something else", func(): _box = {}; _why = ""; _m.folder = ""; _m.cover = ""; _exes = []; _draw_tab(), false, 18))
+	var c := Kit.button("Copy my maker card", func(): pass, false, 17); c.pressed.connect(func(): DisplayServer.clipboard_set(Pub.card()); c.text = "Copied"); r.add_child(c)
+	r.add_child(Kit.button("Back up my key", func(): OS.shell_open(ProjectSettings.globalize_path(Pub.DIR)), false, 17))
+	_text("Copy maker-key.pem somewhere safe and never share it. Without it you can't update your games, and you'd have to be approved again.")
 
 # ---------------------------------------------------------------- owner
-func _owner() -> void:
-	_text("Only for the launcher's owner. Approving someone lets them add and update their own games for everybody, so only approve people you trust.")
-	_text("Approved makers", Kit.CREAM, true)
-	if App.library.makers.is_empty(): _text("Nobody yet.")
-	for m in App.library.makers:
-		var r := Kit.row(10); _body.add_child(r); r.add_child(Kit.grow(Kit.label("%s, from github.com/%s" % [m.name, m.repo], 18)))
-		if _owner_key != "": r.add_child(Kit.button("Remove", func(): _seal(App.library.makers.filter(func(x): return x != m)), false, 16))
-	var kr := Kit.row(10); _body.add_child(kr); kr.add_child(Kit.button("Choose update_private.pem", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.pem;Key"], func(f): _owner_key = f; _draw_tab()), false, 18)); kr.add_child(Kit.label("Key chosen" if _owner_key != "" else "The key file only you have", 17, Kit.DIM))
-	if _owner_key == "": return
-	_body.add_child(Kit.label("Paste their maker card", 18, Kit.CREAM, false, true)); var f := Kit.field("GRUDGE-MAKER:...", _card_text); _body.add_child(f); f.text_changed.connect(func(x): _card_text = x)
-	var b := Kit.button("Approve this maker", func():
-		var c := Pub.read_card(_card_text)
-		if c.is_empty(): _why = "That isn't a complete maker card."; _draw_tab(); return
-		if App.library.makers.any(func(m): return Lib.clean_id(m.name) == Lib.clean_id(c.name) and m.key != c.key): _why = "Someone else already uses the name %s. Remove them first, or ask for a different name." % c.name; _draw_tab(); return
-		_seal(App.library.makers.filter(func(m): return m.key != c.key) + [c]), true, 20); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
-	if _catalog_out != "":
-		_text("Ready. Press the button, then drag catalog.json onto the page and press Commit changes.", Kit.CREAM, true)
-		_body.add_child(Kit.button("Open GitHub and the file", func(): OS.shell_open(_catalog_out.get_base_dir()); OS.shell_open("https://github.com/%s/upload/download" % Lib.HOME_REPO), true, 20))
+## People who uploaded a game and are waiting. Each request is an issue on the launcher's repo.
+func _find_asks() -> void:
+	var j := JSON.new(); var t: String = (await App.library._get_url("https://api.github.com/repos/%s/issues?state=open&per_page=50" % Lib.HOME_REPO)).get_string_from_utf8()
+	_asks = asks_from(j.data if j.parse(t) == OK else null, App.library.makers)
+	if is_inside_tree() and _tab == "owner": _draw()
 
-func _seal(list: Array) -> void:
-	if App.library.catalog.is_empty(): _why = "Can't change the list while the current one can't be read. Check your connection and try again."; _draw_tab(); return
-	var t := Pub.new_catalog(App.library.catalog, list, _owner_key)
-	if t == "": _why = "That key doesn't belong to this launcher."; _draw_tab(); return
-	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(Pub.DIR + "owner")); Lib._write(Pub.DIR + "owner/catalog.json", t)
-	_catalog_out = ProjectSettings.globalize_path(Pub.DIR + "owner/catalog.json"); _why = ""; _draw_tab()
+static func asks_from(issues: Variant, makers: Array) -> Array:
+	var out := []
+	if not issues is Array: return out
+	var rx := RegEx.create_from_string("GRUDGE-MAKER:[A-Za-z0-9+/=]+")
+	for i in issues:
+		if not i is Dictionary or i.has("pull_request"): continue
+		var m := rx.search(str(i.get("body", ""))); var c := Pub.read_card(m.get_string()) if m else {}
+		# only count it if the person asking owns the repo on the card
+		if c.is_empty() or str(i.get("user", {}).get("login", "")).to_lower() != c.repo.get_slice("/", 0).to_lower(): continue
+		if makers.any(func(x): return x.key == c.key) or out.any(func(x): return x.card.key == c.key): continue
+		out.append({"card": c, "who": i.user.login, "number": int(i.get("number", 0))})
+	return out
+
+func _owner() -> void:
+	_text("Only for kaoticK9. Anyone you approve can put programs in everyone's launcher, so only approve people you know.")
+	var kr := Kit.row(10); _body.add_child(kr); kr.add_child(Kit.button("Choose update_private.pem", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.pem;Key"], func(f): _owner_key = f; _draw()), false, 17)); kr.add_child(Kit.label("Key chosen" if _owner_key != "" else "You need your key file to approve anyone", 16, Kit.DIM))
+	_text("Waiting for you", Kit.CREAM, true, 21)
+	if _asks.is_empty(): _text("Nobody right now.")
+	for a in _asks: _row("%s, github.com/%s" % [a.card.name, a.who], "Approve", func(): _approve(a.card, a.number))
+	_text("Approved", Kit.CREAM, true, 21)
+	for m in App.library.makers: _row("%s, github.com/%s" % [m.name, m.repo], "Remove", func(): _seal(App.library.makers.filter(func(x): return x != m), 0))
+	_text("Or paste a maker card", Kit.CREAM, true, 21); var f := Kit.field("GRUDGE-MAKER:...", _card_text); _body.add_child(f); f.text_changed.connect(func(x): _card_text = x)
+	var b := Kit.button("Approve this card", func(): _approve(Pub.read_card(_card_text), 0), false, 17); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.disabled = _owner_key == ""; _body.add_child(b)
+
+func _row(t: String, act: String, go: Callable) -> void:
+	var p := Kit.panel(Kit.box(Kit.INK2, 12, 12)); _body.add_child(p); var r := Kit.row(10); p.add_child(r); r.add_child(Kit.grow(Kit.label(t, 18, Kit.CREAM, false, true))); var b := Kit.button(act, go, act == "Approve", 16); b.disabled = _owner_key == ""; r.add_child(b)
+
+func _approve(c: Dictionary, number: int) -> void:
+	if c.is_empty(): _why = "That isn't a complete maker card."; _draw(); return
+	if App.library.makers.any(func(m): return Lib.clean_id(m.name) == Lib.clean_id(c.name) and m.key != c.key): _why = "Someone else already uses the name %s. Remove them first, or ask for a different name." % c.name; _draw(); return
+	_seal(App.library.makers.filter(func(m): return m.key != c.key) + [c], number)
+
+func _seal(list: Array, number: int) -> void:
+	if App.library.catalog.is_empty(): _why = "Can't read the current list, so it can't be changed yet. Check your connection."; _draw(); return
+	var t := Pub.new_catalog(App.library.catalog, list, _owner_key); var gh: Node = App.github
+	if t == "": _why = "That key doesn't belong to this launcher."; _draw(); return
+	_tab = "game"; _say("Updating the list"); var e: String = await gh.ready_tool()
+	if e == "" and not await gh.check_login():
+		_code = ""; _step = "code"; _draw()
+		if not await gh.sign_in(func(c): _code = c; DisplayServer.clipboard_set(c); _draw()): e = "You're not signed in to GitHub, so nothing changed."
+	if e == "": _say("Updating the list"); e = await gh.put_catalog(t)
+	if e == "" and number > 0: await gh.run(["issue", "close", str(number), "--repo", Lib.HOME_REPO, "--comment", "Approved. Your games will show up in the launcher."])
+	if e == "": App.library.makers = list; App.library.catalog.makers = list; _asks = _asks.filter(func(a): return a.number != number)
+	_step = "drop"; _tab = "owner"; _why = "Done. It reaches everyone in a few minutes." if e == "" else e; _draw()

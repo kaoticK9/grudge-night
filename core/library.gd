@@ -52,22 +52,28 @@ func find(id: String) -> Dictionary:
 	return {}
 
 # ---------------------------------------------------------------- the list
+var _refreshing := false
+var _age := 0.0
 func refresh() -> void:
+	if _refreshing:
+		while _refreshing: await get_tree().process_frame
+		return
+	_refreshing = true; _age = 0.0
 	var c := await _signed(base_url() + "catalog.json", CACHE + "catalog.json", FileAccess.get_file_as_string(Boot.PUBLIC_KEY), "catalog")
-	catalog = c
-	makers = c.get("makers", [])
-	var list: Array = []
-	for g in c.get("games", []): _add(list, g, "house", str(g.get("maker", c.get("name", "Grudge Night"))) if g is Dictionary else "")
-	games = list; changed.emit()
+	catalog = c; makers = c.get("makers", [])
+	var first := games.is_empty(); var list: Array = []
+	for g in c.get("games", []): _add(list, g, "house", str(g.get("maker", c.get("name", ""))) if g is Dictionary else "")
+	if first: games = list.duplicate(); changed.emit()
 	for m in makers:
 		var slug := clean_id(str(m.get("name", "")))
 		if slug == "" or not good_url(str(m.get("feed", ""))): continue
-		var f := await _signed(str(m.feed), CACHE + "feed-%s.json" % slug, str(m.get("key", "")), "feed")
+		var f := await _signed(str(m.feed), CACHE + "feed-%s.json" % slug, str(m.get("key", "")), "feed", false)
 		for g in f.get("games", []): _add(list, g, slug, str(m.name))
-		games = list; changed.emit()
-	for g in games.duplicate():
+		if first: games = list.duplicate(); changed.emit()
+	for g in list:
 		if g.kind == "follow": await _follow(g)
-	_make_news(); changed.emit()
+	games = list # swapped in one go, so nothing blinks out while you're looking at it
+	_make_news(); _refreshing = false; changed.emit()
 
 func _make_news() -> void:
 	news = []
@@ -106,11 +112,11 @@ func _follow(g: Dictionary) -> void:
 	g.version = str(j.get("version", "")); g.url = str(j.get("downloadUrl", "")); g.sha256 = str(j.get("sha256", "")).to_lower()
 	if not good_url(g.url) or g.sha256.length() != 64: g.version = ""
 
-func _signed(url: String, keep: String, key: String, what: String) -> Dictionary:
+func _signed(url: String, keep: String, key: String, what: String, main := true) -> Dictionary:
 	var got := (await _get_url(url)).get_string_from_utf8()
 	var fresh := Sign.open(got, key, what)
 	var old := Sign.open(FileAccess.get_file_as_string(keep), key, what) if FileAccess.file_exists(keep) else {}
-	offline = got == ""
+	if main: offline = got == ""
 	if fresh.is_empty() or int(fresh.get("seq", 0)) < int(old.get("seq", 0)): return old # never go backwards
 	_write(keep, got)
 	return fresh
@@ -223,7 +229,8 @@ func play(g: Dictionary, room := "") -> String:
 func is_running(id: String) -> bool: return running.has(id)
 
 func _process(dt: float) -> void:
-	_check += dt
+	_check += dt; _age += dt
+	if _age > 240.0 and not _refreshing and not Net.in_game and busy.is_empty() and running.is_empty(): refresh() # new games appear while it's open
 	if _check < 1.0: return
 	_check = 0.0
 	for id in running.keys():

@@ -3,6 +3,8 @@
 KFLauncher is a Windows launcher (Godot 4.6.3) that shows a page of game icons. People in the group add their own games to it. Most of the time you'll be here to **publish someone's game**, and that doesn't need any change to this repo.
 
 ## Publish or update a game
+The person can also do this without you: they drop the built game onto the launcher and press Upload.
+
 Use `tools/kf_publish.py`. It needs Python, `pip install cryptography`, and the GitHub tool `gh` signed in as the person.
 
 1. Once: the person makes their own **public** GitHub repo with a README. Then run `python tools/kf_publish.py setup --name "Sam" --repo sam/my-games`. If they already made a maker card in the launcher, add `--key` with the path to that `maker-key.pem` so the identity stays the same.

@@ -4,21 +4,20 @@ Any Windows game works, whatever it was made with. So does any web game with an 
 
 Using an AI assistant? Give it this repo's [AGENTS.md](../AGENTS.md). It can pack and publish your game with `tools/kf_publish.py`, without opening the launcher.
 
-## Once
-1. Make a free GitHub account and a new **public** repo, with **Add a README** ticked.
-2. In the launcher, open **Publish** and create your maker card.
-3. Copy the card and send it to the launcher's owner. It's safe to share.
-4. Back up `maker-key.pem` (**Publish > My maker card > Back up my key**). Never share it or put it in a repo.
+## Drop it in
+1. Drop your finished game anywhere on the launcher: its folder, a `.zip` or an `.exe`. You can drop a cover picture with it.
+2. Check the name and press **Upload to the launcher**.
+3. The first time, sign in to GitHub in your browser with the code the launcher shows. You need a free GitHub account. The launcher never sees your password. It makes a public repo called `kf-games` on your account for your games.
+4. The first time, the owner also has to approve you. The launcher sends the request as an issue on this repo. After that, your games appear for everyone by themselves, usually within a few minutes.
 
-## For every new game or update
-1. **Publish > My games**. Fill it in, choose the game's folder, and press **Pack it up**.
-2. Press **Open GitHub and my files**, drag the files onto the page, and press **Publish release**. Leave **Set as the latest release** on.
-3. Press **Check it's live**.
+**To update a game**, drop the new build in. The launcher recognizes it and raises the version number.
 
-Raise the version number each time, or nobody gets the update. Packing skips `.git` folders and key files (`.pem`, `.key`, `.pfx`, `.env`). Updates are unpacked over the old version, so saves next to the game survive.
+Anything you upload is public. Packing skips `.git` folders and key files (`.pem`, `.key`, `.pfx`, `.env`). Updates are unpacked over the old version, so saves next to the game survive. A packed game can be up to 2 GB.
+
+Your maker ID is a key on your PC. Back up `maker-key.pem` (**Add a game > My maker ID > Back up my key**), and never share it. If your AI already set one up with `tools/kf_publish.py`, the launcher uses that one.
 
 ## For the owner: approving a maker
-**Publish > Approve makers**, choose `update_private.pem`, paste the card, approve, then drag `catalog.json` onto the GitHub page that opens. An approved maker can only change their own games.
+**Add a game > Approve makers**, choose `update_private.pem`, and press **Approve** next to the person. An approved maker can only change their own games.
 
 ## Optional: join the party automatically
 When the launcher starts a game it sets these environment variables. If the host opened it for the party, everyone gets the same room.
