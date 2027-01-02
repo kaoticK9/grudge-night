@@ -1,8 +1,8 @@
 {
-  "build": 7,
+  "build": 8,
   "engine": "4.6.3",
-  "file": "game-7.pck",
-  "notes": "Drop your game onto the launcher and it uploads to everyone's home page.",
-  "sha256": "ba6b2c0fd9546eba2c82c1088ca5dbbe72e17b991974c69482e6b27c0d451d49",
-  "sig": "oiLhW6u/vswAHsSUP9OUbTwZAsz9eYwrp6SWFF7A4dhYT8CAnZHBAOVewmdX4bXBKJ87ZxMX+Jb59NMD2xNfxfVdLCZTZxvhYdF3aJTm9QNF3EmZ9o50/Gk08Wuc7aFxrBmMTXZptSDRa+pWM+ZCz/M2OOz1PwCFE5pDM6xHysWhuxNJX4RpUOBNtmQSuaa/qAomOSjNIvJ4RyLdndnil0567O0jynz/LAFDJ8xx8niGANOSiwtPmoqwzcDxra/OVXnmmgLbC32QTSZUl4pZaYZl/4wM5Jb8gLWuGWpkbXLrBQqsnaa54ahncu0HpD5T8W6dUVBxELqZEzpHJdfntNDtmd7A0mkusXayVsiJH3PV1KoGVXaS+duEfs9sdEW5LmWxvpoz++FTK5PFW2woq9doGTxTo9a0/lTXeAOH9avRCXptNtB8rPDd1Uq1DtvULiJGWyuwYawDBFxJvyG91TvgrqRRvurXGn1TjVyChbYujG+ePUUciTqqERyKEFe4"
+  "file": "game-8.pck",
+  "notes": "GETOUT is here, and updates now install themselves when you open the launcher.",
+  "sha256": "aef4e40e742aa9089db8fe3054fb0cfc430db0f526ffc9dc600759d960b47222",
+  "sig": "nI+kwY+hPu4/YD4uFcXdCqVps49GvPZLGCBq7y64pdFRw7vIsGoJ5jxvAc2aIso8hp3T5DzKC27gekmGX2kxs09CxkukM08TJ+KGQPmaSRxDFdoELHFPrHmSfCLJLnJZysxMSdaE1gF7mggFJUT0dkpQfaKlZWALN98b0vp1sf4rz9stCDJokuGr4mKareSx09dLIuX6NK6OrDKC/NuD+reOL+286WZYW05oqRxQJtmcpCK6UAmeTnRgdBkSeFMDvB4DQqkMCKJUXObrxLSCXFAVmdgpdww9kyBHJeEOMKlndC/0XyFBAd66iNoqwrJpVvPcXUFYzzb8hWSteuQikOi8XReMx2qfK9R4jeAQhnBigCJ+dKZcgv6wy5CCcor74VSGpHErHowZOlB3ERDWwEiLmMM2xGM0VX++ufEzUIZOnhW7UVcn7hHupY4GWErEB+JnGQ0RVrxffS21Y1k3NSruqM/o+WdiRIgt4Vc1/m8jdMq/tXlBCcI6FzGujFva"
 }
