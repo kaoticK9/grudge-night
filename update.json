@@ -1,8 +1,8 @@
 {
-  "build": 6,
+  "build": 7,
   "engine": "4.6.3",
-  "file": "game-6.pck",
-  "notes": "KFLauncher: icon home page, your Steam games, friends, party chat and news",
-  "sha256": "e3086c5d9d92f5d1e804391b466312674e295419747fc241efed1d9137044a1d",
-  "sig": "yWBcKvJCL7krKSCDPzWPknyO1oc8a61cL0JD7XAjhcGRJ4GAnpkqIOZgEdIU8R9P2HtCK9tE2byUrUn/v1G9xyUFoU4dXyyTs+V11evh5YQuNC0XgzpBDZaP87tMTaSbS8Q1A55wDr7uRR4cR2M6ZAgXlJipPDpt9pfr7CeEmsfyG2IFRYa83+jqruD/W/MEx67yya8+NdM5aU3MvJDvdwRmf9HAolReKzfatiQrltobyt+ORPNLOBBo6Ty/1QkLBkb3qN+Jsv2ftkqKdxKuGvvxqOC5NIIqhMP5wNwImaJokll5S5ijMy0x+wp4B89qgkbd3B9z8Ya9oPkCpq9PEU9vSXQuIWctbxtaARI9sPNHA0o0ZKiQ4ecWrCl5tMTbzps3NckLmQg0QbvWSp02PhGQ7wqLTHa4hk+hLMbz52+BMVCg92EjC07XuMqhDfRZRsfMrf/cYyhlDB+InnQfUIYXTN5aKztIUqqDLUVm1VLfYetUkvUZdeQtaT0lb7aL"
+  "file": "game-7.pck",
+  "notes": "Drop your game onto the launcher and it uploads to everyone's home page.",
+  "sha256": "ba6b2c0fd9546eba2c82c1088ca5dbbe72e17b991974c69482e6b27c0d451d49",
+  "sig": "oiLhW6u/vswAHsSUP9OUbTwZAsz9eYwrp6SWFF7A4dhYT8CAnZHBAOVewmdX4bXBKJ87ZxMX+Jb59NMD2xNfxfVdLCZTZxvhYdF3aJTm9QNF3EmZ9o50/Gk08Wuc7aFxrBmMTXZptSDRa+pWM+ZCz/M2OOz1PwCFE5pDM6xHysWhuxNJX4RpUOBNtmQSuaa/qAomOSjNIvJ4RyLdndnil0567O0jynz/LAFDJ8xx8niGANOSiwtPmoqwzcDxra/OVXnmmgLbC32QTSZUl4pZaYZl/4wM5Jb8gLWuGWpkbXLrBQqsnaa54ahncu0HpD5T8W6dUVBxELqZEzpHJdfntNDtmd7A0mkusXayVsiJH3PV1KoGVXaS+duEfs9sdEW5LmWxvpoz++FTK5PFW2woq9doGTxTo9a0/lTXeAOH9avRCXptNtB8rPDd1Uq1DtvULiJGWyuwYawDBFxJvyG91TvgrqRRvurXGn1TjVyChbYujG+ePUUciTqqERyKEFe4"
 }
