@@ -4,6 +4,8 @@ const Kit = preload("res://launcher/skin.gd")
 const Brand = preload("res://core/brand.gd")
 const Registry = preload("res://games/registry.gd")
 const PartyPanel = preload("res://launcher/party_panel.gd")
+const Pub = preload("res://core/publisher.gd")
+const Lib = preload("res://core/library.gd")
 const PublishPage = preload("res://launcher/publish_page.gd")
 const LockerPage = preload("res://launcher/locker_page.gd")
 const HUES := ["3b6fd8", "c2543a", "2c8f6b", "7a55c7", "b8812b", "24889c", "b34a7c"]
@@ -115,7 +117,7 @@ func _changed() -> void:
 func find(id: String) -> Dictionary:
 	var g := Registry.find(id)
 	return g if not g.is_empty() else App.library.find(id)
-func _ours() -> Array: return Registry.GAMES + App.library.games
+func _ours() -> Array: return (Registry.GAMES + App.library.games).filter(func(g): return not App.library.hidden.has(g.id))
 
 func _scroll(inside: Control) -> ScrollContainer:
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; sc.add_child(Kit.grow(inside)); return sc
@@ -245,7 +247,7 @@ func _prompt_refresh() -> void:
 	l.add_child(Kit.wrap(Kit.label(g.name, 40, Kit.CREAM, true), 420))
 	if g.line != "": l.add_child(Kit.wrap(Kit.label(g.line, 19, Kit.CREAM), 420))
 	var bits := [] if g.kind == "steam" else ["by %s" % g.maker]
-	if g.get("players", "") != "": bits.append("%s players" % g.players)
+	if g.get("players", "") != "": bits.append("%s player%s" % [g.players, "" if str(g.players) == "1" else "s"])
 	if g.get("version", "") != "": bits.append("version %s" % g.version)
 	if g.get("size", 0) > 0: bits.append("%d MB" % (g.size / 1048576))
 	if g.kind == "steam": bits.append_array(["On Steam", _state_words(g)[0]])
@@ -254,6 +256,11 @@ func _prompt_refresh() -> void:
 	var foot := Kit.col(12); v.add_child(foot)
 	if g.kind == "built": _built_buttons(g, foot)
 	else: _outside_buttons(g, foot)
+	var may := Pub.may(g.id, App.library.makers) if g.kind != "steam" else ""
+	if may != "":
+		var r := Kit.row(8); v.add_child(r)
+		if may != "admin" and not (may == "owner" and g.kind != "built" and not g.id.begins_with("house.")) or g.id.begins_with(Lib.clean_id(Pub.profile().get("name", "-")) + "."): r.add_child(Kit.button("Change the picture", func(): close_prompt(); show_page("publish"); _main.get_child(0).paint(g.id), false, 15))
+		r.add_child(Kit.button("Delete from the list", func(): close_prompt(); show_page("publish"); _main.get_child(0)._go("owner"); _main.get_child(0)._ask_delete(g), false, 15))
 
 func _guest() -> bool: return Net.mode != Net.Mode.OFF and not Net.is_host
 
@@ -395,6 +402,11 @@ func _settings() -> Control:
 		var h := HSlider.new(); h.min_value = s[1]; h.max_value = s[2]; h.step = 0.05; h.value = s[3]; h.value_changed.connect(s[4]); v.add_child(h)
 	var full := Kit.button("Full screen: on" if App.fullscreen else "Full screen: off", func(): pass)
 	full.pressed.connect(func(): App.fullscreen = not App.fullscreen; App.save(); full.text = "Full screen: on" if App.fullscreen else "Full screen: off"); v.add_child(full)
+	var left: Array = App.library.installed.keys().filter(func(id): return App.library.find(id).is_empty())
+	if not left.is_empty(): v.add_child(Kit.label("Installed, but no longer in the list", 17, Kit.DIM, false, true))
+	for id in left:
+		var n := str(App.library.installed[id].get("name", id)); var lr := Kit.row(10); v.add_child(lr); lr.add_child(Kit.grow(Kit.label(n, 18, Kit.CREAM, false, true)))
+		lr.add_child(Kit.button("Uninstall", func(): confirm("Uninstall %s?" % n, "This also deletes any saves the game keeps in its own folder.", "Uninstall", func(): App.library.uninstall(id); show_page("settings")), false, 16))
 	v.add_child(Kit.button("Check for new games and updates", func(): App.library.refresh(); App.library.read_steam()))
 	v.add_child(Kit.button("Open the folder games are installed in", func(): OS.shell_open(App.library.root())))
 	return v

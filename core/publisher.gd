@@ -169,6 +169,7 @@ static func pack(m: Dictionary, box: Dictionary) -> void:
 		if im.get_width() > 1280: im.resize(1280, 1280 * im.get_height() / im.get_width(), Image.INTERPOLATE_LANCZOS)
 		im.convert(Image.FORMAT_RGB8); im.save_jpg(out + tag + ".jpg", 0.88); g.art = from + tag + ".jpg"; files.append(tag + ".jpg")
 	elif before.has("art"): g.art = before.art
+	if f.has("hide"): f.hide = f.hide.filter(func(x): return x != Lib.clean_id(p.name) + "." + id) # deleted it once, and now it's back
 	f.games = f.games.filter(func(x): return x.id != id); f.games.append(g); f.seq = maxi(int(f.seq) + 1, int(Time.get_unix_time_from_system()))
 	Lib._write(out + "games.json", Sign.seal(f, k, "feed"))
 	box.feed = f # kept only once it's really uploaded
@@ -180,9 +181,61 @@ static func keep(f: Dictionary) -> void: Lib._write(DIR + "feed.json", JSON.stri
 
 # ---------------------------------------------------------------- owner only
 ## Returns the new signed catalog text, or "" if the key isn't the launcher's.
-static func new_catalog(old: Dictionary, makers: Array, key_file: String) -> String:
+## A new picture for a game you've already published. The game itself isn't uploaded again.
+static func repaint(id: String, picture: String, box: Dictionary) -> void:
+	var p := profile(); var k := key(); var f := feed().duplicate(true); var g := {}
+	for x in f.games: if x.id == id: g = x
+	if g.is_empty() or k == null: box.why = "That game isn't in your list."; return
+	var stamp := int(Time.get_unix_time_from_system()); var tag := "%s-picture-%d" % [id, stamp]; var out := DIR + "upload/" + tag + "/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out))
+	var b := jpg(picture)
+	if b.is_empty(): box.why = "That picture can't be used. Try a PNG or JPG."; return
+	var w := FileAccess.open(out + tag + ".jpg", FileAccess.WRITE); w.store_buffer(b); w.close()
+	g.erase("icon"); g.art = "https://github.com/%s/releases/download/%s/%s.jpg" % [p.repo, tag, tag]; f.seq = maxi(int(f.seq) + 1, stamp)
+	Lib._write(out + "games.json", Sign.seal(f, k, "feed"))
+	box.feed = f; box.tag = tag; box.name = g.name; box.folder = ProjectSettings.globalize_path(out); box.files = [tag + ".jpg", "games.json"]; box.done = true
+
+## Deletes a game from the list, or puts it back. For your own games, or anyone's if you're an admin.
+static func set_hidden(id: String, off: bool, box: Dictionary) -> void:
+	var k := key(); var f := feed().duplicate(true)
+	if k == null: box.why = "Set up your maker ID first, by uploading a game."; return
+	f.hide = Lib._ids(f.get("hide", [])).filter(func(x): return x != id)
+	if off: f.hide.append(id)
+	var stamp := int(Time.get_unix_time_from_system()); var tag := "list-%d" % stamp; var out := DIR + "upload/" + tag + "/"
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(out)); f.seq = maxi(int(f.seq) + 1, stamp)
+	Lib._write(out + "games.json", Sign.seal(f, k, "feed")); box.feed = f; box.tag = tag; box.folder = ProjectSettings.globalize_path(out); box.files = ["games.json"]; box.done = true
+
+## Remembers where the owner's key file is (never what's in it), and only if it's the right one.
+static func owner_key() -> String:
+	var at := FileAccess.get_file_as_string(DIR + "owner-key-path.txt") if FileAccess.file_exists(DIR + "owner-key-path.txt") else ""
+	return at if at != "" and FileAccess.file_exists(at) else ""
+static func set_owner_key(path: String) -> bool:
+	var k := CryptoKey.new(); var pub := CryptoKey.new(); pub.load_from_string(FileAccess.get_file_as_string("res://core/update_public.pem"), true)
+	if k.load(path) != OK or k.save_to_string(true).strip_edges() != pub.save_to_string(true).strip_edges(): return false
+	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(DIR)); Lib._write(DIR + "owner-key-path.txt", path); return true
+
+## owner, admin, maker or "": what you may do with this game.
+static func may(id: String, makers: Array) -> String:
+	if owner_key() != "": return "owner"
+	var k := key()
+	if k == null: return ""
+	var mine := k.save_to_string(true).strip_edges()
+	for m in makers:
+		if str(m.get("key", "")).strip_edges() == mine: return "admin" if m.get("admin", false) else ("maker" if id.begins_with(Lib.clean_id(m.name) + ".") else "")
+	return ""
+
+static func jpg(path: String) -> PackedByteArray:
+	var im := Lib._picture(FileAccess.get_file_as_bytes(path))
+	if im == null: return PackedByteArray()
+	var big := maxi(im.get_width(), im.get_height())
+	if big > 1280: im.resize(maxi(1, im.get_width() * 1280 / big), maxi(1, im.get_height() * 1280 / big), Image.INTERPOLATE_LANCZOS)
+	if im.detect_alpha() != Image.ALPHA_NONE: # see-through parts go on the launcher's dark blue, not black
+		im.convert(Image.FORMAT_RGBA8); var back := Image.create(im.get_width(), im.get_height(), false, Image.FORMAT_RGBA8); back.fill(Color("1b2433")); back.blend_rect(im, Rect2i(Vector2i.ZERO, im.get_size()), Vector2i.ZERO); im = back
+	im.convert(Image.FORMAT_RGB8); return im.save_jpg_to_buffer(0.9)
+
+static func new_catalog(old: Dictionary, makers: Array, key_file: String, covers := {}, change := {}) -> String:
 	var k := CryptoKey.new()
 	if k.load(key_file) != OK: return ""
-	var c := old.duplicate(true); c.makers = makers; c.seq = maxi(int(c.get("seq", 0)) + 1, int(Time.get_unix_time_from_system()))
+	var c := old.duplicate(true); c.makers = makers; c.covers = c.get("covers", {}).merged(covers, true); c.merge(change, true); c.seq = maxi(int(c.get("seq", 0)) + 1, int(Time.get_unix_time_from_system()))
 	var t := Sign.seal(c, k, "catalog")
 	return t if not Sign.open(t, FileAccess.get_file_as_string("res://core/update_public.pem"), "catalog").is_empty() else ""

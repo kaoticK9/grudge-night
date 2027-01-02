@@ -15,6 +15,8 @@ Use `tools/kf_publish.py`. It needs Python, `pip install cryptography`, and the 
    Committing the game to the repo yourself does nothing: the launcher only reads the signed `games.json` this tool makes.
    For a web game use `--url https://...` instead of `--folder` and `--exe`.
 
+To change only the picture: `python tools/kf_publish.py picture --name "..." --cover new.png --upload` (or `--push`).
+
 Ask the person before you publish: it goes out to everyone's PCs. Publish the built game, not its source. Raise the version every time. Any engine is fine (Stride, Unity, Godot, Unreal and so on). `docs/CONNECT-A-GAME.md` has the details, including how a game can read the party's room code.
 
 ## Never

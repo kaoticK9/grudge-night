@@ -21,6 +21,8 @@ var errors := {}             # id -> message
 var running := {}            # id -> pid
 var offline := false
 var steam_games: Array = []
+var hidden := {}             # id -> [who deleted it from the list]; "owner" or a maker's slug
+var gone: Array = []         # the games behind those ids, so they can be put back
 var news: Array = []         # {title, text, date, game}
 var _icons := {}
 var _art := {}
@@ -29,6 +31,7 @@ var _check := 0.0
 func _ready() -> void:
 	DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path(CACHE + "art"))
 	installed = _json(FileAccess.get_file_as_string(root().path_join("installed.json"))) if FileAccess.file_exists(root().path_join("installed.json")) else {}
+	if FileAccess.file_exists(CACHE + "hidden.json"): hidden = _json(FileAccess.get_file_as_string(CACHE + "hidden.json"))
 	refresh(); read_steam()
 
 static func base_url() -> String:
@@ -58,12 +61,13 @@ func refresh() -> void:
 	if _refreshing:
 		while _refreshing: await get_tree().process_frame
 		return
-	_refreshing = true; _age = 0.0
+	_refreshing = true; _age = 0.0; var out := {}
 	var c := await _signed(base_url() + "catalog.json", CACHE + "catalog.json", FileAccess.get_file_as_string(Boot.PUBLIC_KEY), "catalog")
 	catalog = c; makers = c.get("makers", [])
+	for id in _ids(c.get("hide", [])): out[id] = ["owner"]
 	var first := games.is_empty(); var list: Array = []
 	for g in c.get("games", []): _add(list, g, "house", str(g.get("maker", c.get("name", ""))) if g is Dictionary else "")
-	if first: games = list.duplicate(); changed.emit()
+	if first: games = list.filter(func(g): return not hidden.has(g.id)); changed.emit()
 	for m in makers:
 		var slug := clean_id(str(m.get("name", "")))
 		if slug == "" or not good_url(str(m.get("feed", ""))): continue
@@ -72,13 +76,19 @@ func refresh() -> void:
 		for at in feeds_of(m): await _signed(at, keep, str(m.get("key", "")), "feed", false)
 		var f := Sign.open(FileAccess.get_file_as_string(keep), str(m.get("key", "")), "feed") if FileAccess.file_exists(keep) else {}
 		for g in f.get("games", []): _add(list, g, slug, str(m.name))
-		if first: games = list.duplicate(); changed.emit()
+		for id in _ids(f.get("hide", [])): # makers can delete their own games, admins anyone's
+			if id.begins_with(slug + ".") or (m.get("admin", false) is bool and m.get("admin", false)): out[id] = out.get(id, []) + [slug]
+		if first: games = list.filter(func(g): return not hidden.has(g.id)); changed.emit()
 	for g in list:
 		if g.kind == "follow": await _follow(g)
 	# a game the owner listed for someone gives way once they publish it themselves
 	list = list.filter(func(g): return not (g.id.begins_with("house.") and list.any(func(o): return o.id == clean_id(g.maker) + "." + g.id.trim_prefix("house."))))
+	for id in _ids(c.get("keep", [])): out.erase(id) # the owner has the last word
+	hidden = out; _write(CACHE + "hidden.json", JSON.stringify(out)); gone = list.filter(func(g): return hidden.has(g.id)); list = list.filter(func(g): return not hidden.has(g.id))
 	games = list # swapped in one go, so nothing blinks out while you're looking at it
 	_make_news(); _refreshing = false; changed.emit()
+
+static func _ids(v: Variant) -> Array: return v.filter(func(x): return x is String) if v is Array else []
 
 func _make_news() -> void:
 	news = []
@@ -273,16 +283,30 @@ func art(g: Dictionary, done: Callable) -> void:
 
 ## A square, round-cornered icon for any game.
 func icon(g: Dictionary, done: Callable) -> void:
-	if _icons.has(g.id): done.call(_icons[g.id]); return
+	var from := picture_url(g); var key: String = g.id + "|" + from # a new picture has a new address, so it shows straight away
+	if _icons.has(key): done.call(_icons[key]); return
 	var src: Image = null
 	if g.kind == "steam": src = await _steam_art(g)
 	else:
-		var box := []; var h := {"art": g.get("icon", "") if g.get("icon", "") != "" else g.get("art", "")}
+		var box := []; var h := {"art": from}
 		await art(h, func(t): box.append(t))
 		if not box.is_empty(): src = box[0].get_image()
 	if src == null: return
-	_icons[g.id] = ImageTexture.create_from_image(_square(src))
-	if done.is_valid(): done.call(_icons[g.id])
+	_icons[key] = ImageTexture.create_from_image(_square(src))
+	if done.is_valid(): done.call(_icons[key])
+
+## The owner can put a new picture on the launcher's own games. Makers change theirs in their own list.
+func picture_url(g: Dictionary) -> String:
+	if g.id.begins_with("house.") or g.kind == "built":
+		var covers = catalog.get("covers", {}); var c := str(covers.get(g.id.trim_prefix("house."), "")) if covers is Dictionary else ""
+		if good_url(c): return c
+	return g.get("icon", "") if g.get("icon", "") != "" else g.get("art", "")
+
+## Uses a list the owner just published, without waiting for GitHub to start serving it.
+func take_catalog(text: String) -> void:
+	var c := Sign.open(text, FileAccess.get_file_as_string(Boot.PUBLIC_KEY), "catalog")
+	if c.is_empty(): return
+	_write(CACHE + "catalog.json", text); catalog = c; makers = c.get("makers", []); changed.emit()
 
 static func _square(im: Image) -> Image:
 	im = im.duplicate()

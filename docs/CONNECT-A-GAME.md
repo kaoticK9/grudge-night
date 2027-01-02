@@ -12,12 +12,18 @@ Using an AI assistant? Give it this repo's [AGENTS.md](../AGENTS.md). It can pac
 
 **To update a game**, drop the new build in. The launcher recognizes it and raises the version number.
 
+**To change only the picture**, go to **Add a game > Pictures** and pick the game, or just drop a picture on the launcher.
+
+**To delete a game from the list**, click it and choose **Delete from the list**. Installed copies and the files on GitHub stay, and it can be put back from **Add a game > Admin**.
+
 Anything you upload is public. Packing skips `.git` folders and key files (`.pem`, `.key`, `.pfx`, `.env`). Updates are unpacked over the old version, so saves next to the game survive. A packed game can be up to 2 GB.
 
 Your maker ID is a key on your PC. Back up `maker-key.pem` (**Add a game > My maker ID > Back up my key**), and never share it. If your AI already set one up with `tools/kf_publish.py`, the launcher uses that one.
 
 ## For the owner: approving a maker
-**Add a game > Approve makers**, choose `update_private.pem`, and press **Approve** next to the person. An approved maker can only change their own games.
+**Add a game > Admin**, choose `update_private.pem` once, and press **Approve** next to the person. An approved maker can only change their own games.
+
+**Make admin** lets someone delete any game from the list and put back the ones they deleted. They can't approve people or change the launcher. You can undo anything they delete.
 
 ## Optional: join the party automatically
 When the launcher starts a game it sets these environment variables. If the host opened it for the party, everyone gets the same room.

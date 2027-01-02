@@ -3,6 +3,7 @@ extends VBoxContainer
 const Kit = preload("res://launcher/skin.gd")
 const Pub = preload("res://core/publisher.gd")
 const Lib = preload("res://core/library.gd")
+const Registry = preload("res://games/registry.gd")
 var _tab := "game"
 var _body := Kit.col(14)
 var _m := {}          # the game being added
@@ -17,11 +18,13 @@ var _stop := false
 var _owner_key := ""
 var _card_text := ""
 var _asks: Array = []
+var _pic_id := ""   # the game getting a new picture
+var _pic := ""      # the picture
 
 func _ready() -> void:
-	add_theme_constant_override("separation", 14); Pub.adopt(); _blank()
+	add_theme_constant_override("separation", 14); Pub.adopt(); _owner_key = Pub.owner_key(); _blank()
 	var top := Kit.row(8); add_child(top); top.add_child(Kit.grow(Kit.label("Add a game", 36, Kit.CREAM, true)))
-	for q in [["game", "My games"], ["maker", "My maker ID"], ["owner", "Approve makers"]]: top.add_child(Kit.button(q[1], _go.bind(q[0]), false, 16))
+	for q in [["game", "Add or update"], ["pics", "Pictures"], ["maker", "My maker ID"], ["owner", "Admin"]]: top.add_child(Kit.button(q[1], _go.bind(q[0]), false, 16))
 	var sc := ScrollContainer.new(); sc.size_flags_vertical = Control.SIZE_EXPAND_FILL; sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED; add_child(sc)
 	_body.size_flags_horizontal = Control.SIZE_EXPAND_FILL; sc.add_child(_body); _draw()
 
@@ -40,6 +43,7 @@ func _draw() -> void:
 	match _tab:
 		"maker": _maker()
 		"owner": _owner()
+		"pics": _pics()
 		"game":
 			match _step:
 				"drop": _zone()
@@ -52,7 +56,10 @@ func _draw() -> void:
 # ---------------------------------------------------------------- 1. drop
 func drop(files: PackedStringArray) -> void:
 	if _step in ["work", "code"]: return
-	_tab = "game"; _why = ""
+	_why = ""
+	if files.size() == 1 and files[0].get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"] and _step != "form" and (_tab == "pics" or not can_paint().is_empty()):
+		_tab = "pics"; _take_pic(files[0]); return
+	_tab = "game"
 	for f in files:
 		if f.get_extension().to_lower() in ["png", "jpg", "jpeg", "webp"]: _set_cover(f); files.remove_at(files.find(f)); break
 	if files.is_empty():
@@ -145,11 +152,8 @@ func _say(t: String) -> void: _step = "work"; _what = t; _box = {}; _draw()
 
 func _run() -> String:
 	var gh: Node = App.github; _stop = false
-	_say("Getting ready"); var e: String = await gh.ready_tool()
+	var e := await _sign_in()
 	if e != "": return e
-	if not await gh.check_login():
-		_code = ""; _step = "code"; _draw()
-		if not await gh.sign_in(func(c): _code = c; DisplayServer.clipboard_set(c); _draw()): return "" if not is_inside_tree() else "You're not signed in to GitHub yet, so nothing was uploaded."
 	if Pub.profile().is_empty():
 		_say("Setting up your maker ID"); var nm: String = App.player_name if Lib.clean_id(App.player_name) != "" else gh.login
 		if App.library.makers.any(func(x): return Lib.clean_id(x.name) == Lib.clean_id(nm)) or Lib.clean_id(nm) == "house": nm = gh.login # that name is taken
@@ -202,11 +206,94 @@ func _done() -> void:
 	var g: Dictionary = App.library.find(Lib.clean_id(Pub.profile().name) + "." + Lib.clean_id(_m.name))
 	if not _approved():
 		_text("%s is uploaded" % _m.name, Kit.CREAM, true, 32); _text("One thing left: kaoticK9 has to approve you, just this once. Your request has been sent. As soon as it's approved, your game appears for everyone.", Kit.CREAM)
+	elif App.library.hidden.has(Lib.clean_id(Pub.profile().name) + "." + Lib.clean_id(_m.name)):
+		_text("%s is uploaded, but it was deleted from the list" % _m.name, Kit.CREAM, true, 32); _text("An admin took it off. Ask them to put it back.", Kit.CREAM)
 	elif g.get("version", "") == _m.version:
 		_text("%s is in the launcher" % _m.name, Kit.CREAM, true, 32); _text("Everyone with the launcher open sees it within a few minutes.", Kit.CREAM)
 	else: _text("%s is uploaded" % _m.name, Kit.CREAM, true, 32); _text("GitHub can take a few minutes to show it. It will appear by itself.", Kit.CREAM)
 	_big("See it on the home page", func(): App.library.refresh(); get_tree().current_scene.show_page("home"))
 	var b := Kit.button("Add another game", func(): _blank(); _step = "drop"; _draw(), false, 17); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
+
+# ---------------------------------------------------------------- pictures
+## Games whose picture you can change: your own, and the launcher's if you're the owner.
+func can_paint() -> Array:
+	var out: Array = []
+	if not Pub.profile().is_empty(): for g in Pub.feed().games: out.append({"id": Lib.clean_id(Pub.profile().name) + "." + g.id, "name": g.name, "mine": true, "kind": g.kind, "art": g.get("art", ""), "icon": g.get("icon", "")})
+	if _owner_key != "": for g in Registry.GAMES + App.library.games.filter(func(x): return x.id.begins_with("house.")): out.append(g)
+	return out
+
+func paint(id: String) -> void: _tab = "pics"; _step = "drop"; _pic_id = id; _pic = ""; _draw()
+func _take_pic(f: String) -> void:
+	if Lib._picture(FileAccess.get_file_as_bytes(f)) == null: _why = "That picture can't be used. Try a PNG or JPG."
+	else: _pic = f
+	_draw()
+
+func _pics() -> void:
+	match _step:
+		"work": _work(); return
+		"code": _sign_in_card(); return
+	var list := can_paint(); var on := list.filter(func(g): return g.id == _pic_id)
+	if _pic != "" and not on.is_empty():
+		_text("New picture for %s" % on[0].name, Kit.CREAM, true, 28)
+		var h := Kit.row(28); _body.add_child(h)
+		for q in [["Now", null], ["New", _pic]]:
+			var v := Kit.col(6); h.add_child(v); v.add_child(Kit.label(q[0], 16, Kit.DIM, false, true)); var t := _thumb(230); v.add_child(t)
+			if q[1] == null: App.library.icon(on[0], func(x): if is_instance_valid(t): t.texture = x)
+			else: t.texture = ImageTexture.create_from_image(Lib._square(Lib._picture(FileAccess.get_file_as_bytes(_pic))))
+		_big("Use this picture", _upload_pic)
+		var r := Kit.row(8); _body.add_child(r); r.add_child(Kit.button("Choose another picture", _pick_pic, false, 16)); r.add_child(Kit.button("Cancel", func(): _pic = ""; _pic_id = ""; _why = ""; _draw(), false, 16)); return
+	_text("Which game is this picture for?" if _pic != "" else "Pick a game, or drop a picture here. Everyone gets the new one within a few minutes, and nobody has to download the game again.", Kit.CREAM if _pic != "" else Kit.DIM, _pic != "")
+	var f := HFlowContainer.new(); f.add_theme_constant_override("h_separation", 18); f.add_theme_constant_override("v_separation", 16); _body.add_child(f)
+	for g in list:
+		var v := Kit.col(6); v.custom_minimum_size.x = 150; f.add_child(v); var t := _thumb(150); v.add_child(t); App.library.icon(g, func(x): if is_instance_valid(t): t.texture = x)
+		var n := Kit.label(g.name, 16, Kit.CREAM, false, true); n.clip_text = true; v.add_child(n)
+		v.add_child(Kit.button("Use it here" if _pic != "" else "Change", func(): _pic_id = g.id; _why = ""; if _pic == "": _pick_pic() else: _draw(), _pic != "" or g.id == _pic_id, 16))
+	if list.is_empty(): _text("You haven't uploaded a game yet. Once you have, you can change its picture here.")
+	if _owner_key == "":
+		_text("Own this launcher? Choose your key to change the pictures of Hitlist, King Thief and the other built-in games.", Kit.DIM, false, 15); _key_button()
+
+func _thumb(size: int) -> TextureRect:
+	var t := TextureRect.new(); t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE; t.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED; t.custom_minimum_size = Vector2(size, size); t.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; return t
+func _pick_pic() -> void: _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.png,*.jpg,*.jpeg,*.webp;Pictures"], _take_pic)
+func _key_button() -> void:
+	var b := Kit.button("Choose update_private.pem", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.pem;Key"], _use_key), false, 16); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(b)
+
+func _upload_pic() -> void:
+	var g: Dictionary = can_paint().filter(func(x): return x.id == _pic_id)[0]; var e := await _send_pic(g)
+	if not is_inside_tree(): return
+	_step = "drop"; _tab = "pics"
+	if e == "": _pic = ""; _pic_id = ""
+	_why = "%s has its new picture. It reaches everyone in a few minutes." % g.name if e == "" else e; _draw()
+
+func _send_pic(g: Dictionary) -> String:
+	var gh: Node = App.github; var e := await _sign_in()
+	if e != "": return e
+	if g.get("mine", false):
+		var p := Pub.profile(); _say("Checking your GitHub"); e = await gh.ready_repo(p.repo)
+		if e != "": return e
+		for at in Lib.feeds_of({"feed": Pub.feed_url(p.repo), "repo": p.repo}): Pub.use_live((await App.library._get_url(at)).get_string_from_utf8())
+		_say("Uploading the picture"); var box := {}; Pub.repaint(g.id.get_slice(".", 1), _pic, box)
+		if box.get("why", "") != "": return box.why
+		e = await gh.release(p.repo, box.tag, "New picture for %s" % box.name, "", box.files.map(func(f): return box.folder.path_join(f)))
+		if e == "": Pub.keep(box.feed); await App.library.refresh()
+		return e
+	_say("Uploading the picture"); await App.library.refresh()
+	var id: String = g.id.trim_prefix("house."); var b := Pub.jpg(_pic); var path := "covers/%s-%d.jpg" % [id, int(Time.get_unix_time_from_system())]
+	if App.library.catalog.is_empty(): return "Can't read the current list, so it can't be changed yet. Check your connection."
+	var t := Pub.new_catalog(App.library.catalog, App.library.makers, _owner_key, {id: "https://raw.githubusercontent.com/%s/download/%s" % [Lib.HOME_REPO, path]})
+	if t == "": return "That key doesn't belong to this launcher."
+	e = await gh.put_file(path, b, "New picture for %s" % g.name)
+	if e == "": e = await gh.put_catalog(t)
+	if e == "": App.library.take_catalog(t)
+	return e
+
+## Gets GitHub's tool and signs in if needed. "" when ready.
+func _sign_in() -> String:
+	var gh: Node = App.github; _say("Getting ready"); var e: String = await gh.ready_tool()
+	if e != "" or await gh.check_login(): return e
+	_code = ""; _step = "code"; _draw()
+	if not await gh.sign_in(func(c): _code = c; DisplayServer.clipboard_set(c); _draw()): return "You're not signed in to GitHub yet, so nothing was uploaded."
+	return ""
 
 # ---------------------------------------------------------------- your identity
 func _maker() -> void:
@@ -238,19 +325,72 @@ static func asks_from(issues: Variant, makers: Array) -> Array:
 		out.append({"card": c, "who": i.user.login, "number": int(i.get("number", 0))})
 	return out
 
+func _use_key(f: String) -> void:
+	if Pub.set_owner_key(f): _owner_key = f; _why = ""
+	else: _why = "That key doesn't belong to this launcher."
+	_draw()
+
 func _owner() -> void:
-	_text("Only for kaoticK9. Anyone you approve can put programs in everyone's launcher, so only approve people you know.")
-	var kr := Kit.row(10); _body.add_child(kr); kr.add_child(Kit.button("Choose update_private.pem", func(): _pick(FileDialog.FILE_MODE_OPEN_FILE, ["*.pem;Key"], func(f): _owner_key = f; _draw()), false, 17)); kr.add_child(Kit.label("Key chosen" if _owner_key != "" else "You need your key file to approve anyone", 16, Kit.DIM))
+	if _step == "work": _work(); return
+	if _step == "code": _sign_in_card(); return
+	var what := Pub.may("", App.library.makers)
+	if what in ["owner", "admin"]:
+		_text("Games in the list", Kit.CREAM, true, 21)
+		for g in Registry.GAMES + App.library.games: if not App.library.hidden.has(g.id): _row("%s, by %s" % [g.name, g.maker], "Delete", func(): _ask_delete(g))
+		var off: Array = App.library.gone + Registry.GAMES.filter(func(g): return App.library.hidden.has(g.id))
+		if not off.is_empty(): _text("Deleted from the list", Kit.CREAM, true, 21)
+		for g in off: _row("%s, by %s" % [g.name, g.maker], "Put back", func(): set_listed(g, true))
+	if _owner_key == "":
+		_text("You're an admin. You can delete games from the list and put back ones you deleted." if what == "admin" else "For the launcher's owner. Choose your key file to approve people and manage the list."); _key_button(); return
 	_text("Waiting for you", Kit.CREAM, true, 21)
 	if _asks.is_empty(): _text("Nobody right now.")
 	for a in _asks: _row("%s, github.com/%s" % [a.card.name, a.who], "Approve", func(): _approve(a.card, a.number))
-	_text("Approved", Kit.CREAM, true, 21)
-	for m in App.library.makers: _row("%s, github.com/%s" % [m.name, m.repo], "Remove", func(): _seal(App.library.makers.filter(func(x): return x != m), 0))
+	_text("People", Kit.CREAM, true, 21); _text("Makers can add games to everyone's launcher, so only approve people you know. Admins can also delete any game from the list.", Kit.DIM, false, 15)
+	for m in App.library.makers:
+		var ad: bool = m.get("admin", false); var b := _row("%s, github.com/%s%s" % [m.name, m.repo, "   (admin)" if ad else ""], "Remove", func(): _seal(App.library.makers.filter(func(x): return x != m), 0))
+		b.add_child(Kit.button("Stop being admin" if ad else "Make admin", func(): _seal(App.library.makers.map(func(x): return x.merged({"admin": not ad}, true) if x == m else x), 0), false, 16)); b.move_child(b.get_child(-1), 1)
 	_text("Or paste a maker card", Kit.CREAM, true, 21); var f := Kit.field("GRUDGE-MAKER:...", _card_text); _body.add_child(f); f.text_changed.connect(func(x): _card_text = x)
-	var b := Kit.button("Approve this card", func(): _approve(Pub.read_card(_card_text), 0), false, 17); b.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; b.disabled = _owner_key == ""; _body.add_child(b)
+	var c := Kit.button("Approve this card", func(): _approve(Pub.read_card(_card_text), 0), false, 17); c.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN; _body.add_child(c)
 
-func _row(t: String, act: String, go: Callable) -> void:
-	var p := Kit.panel(Kit.box(Kit.INK2, 12, 12)); _body.add_child(p); var r := Kit.row(10); p.add_child(r); r.add_child(Kit.grow(Kit.label(t, 18, Kit.CREAM, false, true))); var b := Kit.button(act, go, act == "Approve", 16); b.disabled = _owner_key == ""; r.add_child(b)
+func _row(t: String, act: String, go: Callable) -> Control:
+	var p := Kit.panel(Kit.box(Kit.INK2, 12, 12)); _body.add_child(p); var r := Kit.row(10); p.add_child(r); r.add_child(Kit.grow(Kit.label(t, 18, Kit.CREAM, false, true))); r.add_child(Kit.button(act, go, act == "Approve", 16)); return r
+
+func _ask_delete(g: Dictionary) -> void:
+	get_tree().current_scene.confirm("Delete %s from the list?" % g.name, "It disappears from everyone's home page within a few minutes. Copies people already installed stay on their PCs, and you can put it back later.", "Delete", func(): set_listed(g, false))
+
+## Takes a game off everyone's list, or puts it back.
+func set_listed(g: Dictionary, on: bool) -> void:
+	if _step in ["work", "code"]: return
+	_why = ""; _tab = "owner"; var e := await _send_listed(g, on)
+	if not is_inside_tree(): return
+	_step = "drop"; _tab = "owner"; _why = ("%s is back in the list." if on else "%s is off the list.") % g.name if e == "" else e; _draw()
+
+func _send_listed(g: Dictionary, on: bool) -> String:
+	var gh: Node = App.github; var what := Pub.may(g.id, App.library.makers); var lib: Node = App.library
+	if what == "": return "Only the owner, an admin or the game's maker can do that."
+	var e := await _sign_in()
+	if e != "": return e
+	_say("Updating the list"); await lib.refresh()
+	if what == "owner":
+		if lib.catalog.is_empty(): return "Can't read the current list, so it can't be changed yet. Check your connection."
+		var hide: Array = Lib._ids(lib.catalog.get("hide", [])).filter(func(x): return x != g.id); var keep: Array = Lib._ids(lib.catalog.get("keep", [])).filter(func(x): return x != g.id)
+		if not on: hide.append(g.id)
+		elif lib.hidden.get(g.id, []).any(func(w): return w != "owner"): keep.append(g.id)
+		var t := Pub.new_catalog(lib.catalog, lib.makers, _owner_key, {}, {"hide": hide, "keep": keep})
+		if t == "": return "That key doesn't belong to this launcher."
+		e = await gh.put_catalog(t)
+		if e == "": lib.take_catalog(t); await lib.refresh()
+		return e
+	var p := Pub.profile(); var me := Lib.clean_id(p.name)
+	if on and lib.hidden.get(g.id, []).any(func(w): return w != me): return "Someone else deleted this one. Ask them or the owner to put it back."
+	e = await gh.ready_repo(p.repo)
+	if e != "": return e
+	for at in Lib.feeds_of({"feed": Pub.feed_url(p.repo), "repo": p.repo}): Pub.use_live((await lib._get_url(at)).get_string_from_utf8())
+	var box := {}; Pub.set_hidden(g.id, not on, box)
+	if box.get("why", "") != "": return box.why
+	e = await gh.release(p.repo, box.tag, "Game list", "", box.files.map(func(f): return box.folder.path_join(f)))
+	if e == "": Pub.keep(box.feed); await lib.refresh()
+	return e
 
 func _approve(c: Dictionary, number: int) -> void:
 	if c.is_empty(): _why = "That isn't a complete maker card."; _draw(); return
@@ -261,11 +401,8 @@ func _seal(list: Array, number: int) -> void:
 	if App.library.catalog.is_empty(): _why = "Can't read the current list, so it can't be changed yet. Check your connection."; _draw(); return
 	var t := Pub.new_catalog(App.library.catalog, list, _owner_key); var gh: Node = App.github
 	if t == "": _why = "That key doesn't belong to this launcher."; _draw(); return
-	_tab = "game"; _say("Updating the list"); var e: String = await gh.ready_tool()
-	if e == "" and not await gh.check_login():
-		_code = ""; _step = "code"; _draw()
-		if not await gh.sign_in(func(c): _code = c; DisplayServer.clipboard_set(c); _draw()): e = "You're not signed in to GitHub, so nothing changed."
+	_tab = "owner"; var e := await _sign_in()
 	if e == "": _say("Updating the list"); e = await gh.put_catalog(t)
 	if e == "" and number > 0: await gh.run(["issue", "close", str(number), "--repo", Lib.HOME_REPO, "--comment", "Approved. Your games will show up in the launcher."])
-	if e == "": App.library.makers = list; App.library.catalog.makers = list; _asks = _asks.filter(func(a): return a.number != number)
+	if e == "": App.library.take_catalog(t); _asks = _asks.filter(func(a): return a.number != number)
 	_step = "drop"; _tab = "owner"; _why = "Done. It reaches everyone in a few minutes." if e == "" else e; _draw()

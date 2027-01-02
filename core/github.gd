@@ -85,6 +85,13 @@ func ask_approval(name: String, card: String) -> String:
 	r = await run(["issue", "create", "--repo", Lib.HOME_REPO, "--title", "New maker: %s" % name, "--body", "Please add me to KFLauncher.\n\n" + card])
 	return "" if r.ok else _short(r.out)
 
+## Owner only: adds a new file to the download branch.
+func put_file(path: String, bytes: PackedByteArray, why: String) -> String:
+	var f := ProjectSettings.globalize_path("user://publisher/owner/put-file.json"); DirAccess.make_dir_recursive_absolute(f.get_base_dir())
+	Lib._write(f, JSON.stringify({"message": why, "branch": "download", "content": Marshalls.raw_to_base64(bytes)}))
+	var r := await run(["api", "-X", "PUT", "repos/%s/contents/%s" % [Lib.HOME_REPO, path], "--input", f, "--jq", ".commit.sha"]); Lib._erase(f)
+	return "" if r.ok else _short(r.out)
+
 ## Owner only: puts the signed list on the download branch.
 func put_catalog(text: String) -> String:
 	var at := "repos/%s/contents/catalog.json" % Lib.HOME_REPO

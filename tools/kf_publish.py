@@ -6,6 +6,7 @@
   python kf_publish.py publish --name "Sock Wizard" --version 1.0 --folder ./build --exe SockWizard.exe \\
                                --line "Match the socks." --notes "First version" --cover cover.png --upload
   python kf_publish.py publish --name "Web Game" --version 1.0 --url https://example.com/game --upload
+  python kf_publish.py picture --name "Sock Wizard" --cover new.png --upload     (changes only the picture)
   python kf_publish.py list
 
 --push puts the files on a branch called kflauncher with plain git. Use it if you can push but can't make
@@ -113,6 +114,19 @@ def publish(a):
         print(f"Published {title}. If you've been approved, it shows up in everyone's launcher next time they open it.")
     else: print(f"Packed in {out}. Make a release with the tag {tag}, marked as latest, and attach: " + ", ".join(x.name for x in files) + f"\nhttps://github.com/{p['repo']}/releases/new?tag={tag}")
 
+def picture(a):
+    p, k = profile(); gid = clean_id(a.name); f = live_feed(p, k); g = next((x for x in f["games"] if x["id"] == gid), None)
+    if not g: die(f"{a.name} isn't published yet.")
+    c = Path(a.cover); ext = c.suffix.lower()
+    if ext not in (".png", ".jpg", ".jpeg", ".webp") or c.stat().st_size > 6 * 1024 * 1024: die("the picture needs to be a PNG, JPG or WebP under 6 MB.")
+    tag = f"{gid}-picture-{int(time.time())}"; out = Path("kf-upload") / tag; out.mkdir(parents=True); t = out / f"{tag}{ext}"; shutil.copy(c, t)
+    g["art"] = (f"https://raw.githubusercontent.com/{p['repo']}/{BRANCH}/" if a.push else f"https://github.com/{p['repo']}/releases/download/{tag}/") + t.name; g.pop("icon", None)
+    f["seq"] = max(int(f["seq"]) + 1, int(time.time())); (out / "games.json").write_text(seal(f, k, "feed"), encoding="utf-8"); files = [t, out / "games.json"]; title = f"New picture for {g['name']}"
+    if a.push: push(p["repo"], files, title)
+    elif a.upload: subprocess.run(["gh", "release", "create", tag, "--repo", p["repo"], "--title", title, "--notes", title, "--latest", *map(str, files)], check=True)
+    else: print(f"Packed in {out}. Attach both files to a release tagged {tag}, marked as latest."); return
+    print(title + ": done.")
+
 def push(repo, files, title):
     """Puts the files on their own branch with plain git, for when making a GitHub release isn't possible."""
     url = os.environ.get("KF_GIT", f"https://github.com/{repo}")
@@ -135,6 +149,7 @@ q = s.add_parser("publish"); q.set_defaults(go=publish)
 for x in ("name", "version"): q.add_argument("--" + x, required=True)
 for x in ("folder", "exe", "url", "line", "notes", "cover", "players"): q.add_argument("--" + x)
 q.add_argument("--upload", action="store_true"); q.add_argument("--push", action="store_true", help="use plain git instead of a release")
+q = s.add_parser("picture"); q.add_argument("--name", required=True); q.add_argument("--cover", required=True); q.add_argument("--upload", action="store_true"); q.add_argument("--push", action="store_true"); q.set_defaults(go=picture)
 s.add_parser("list").set_defaults(go=show)
 if __name__ == "__main__":
     a = r.parse_args(); a.go(a)
